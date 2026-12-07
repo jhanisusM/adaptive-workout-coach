@@ -2,8 +2,8 @@
 
 [Open the app](https://jhanisusM.github.io/adaptive-workout-coach/)
 
-**A guided strength workout with dumbbells and resistance bands, one move
-at a time.** Pick what you want to work on, press Start, and follow along:
+**A guided strength workout with a kettlebell, dumbbells, and resistance
+bands, one move at a time.** Pick what you want to work on, press Start, and follow along:
 the app shows each move, counts down timed ones, runs the rests, and moves
 on by itself. Pure HTML, CSS, and JavaScript. No build step, no server, no
 accounts, no tracking.
@@ -35,15 +35,23 @@ If something is wrong, stop and contact your clinician before you train again.
 
 ## The program
 
-Pick what you want to work on before you press Start: **Mix** (the current
-35-minute session, `SESSION_MINUTES` in `docs/program.js`), **Upper body**,
-**Lower body**, **Arms**, or **Knee recovery**. Mix is the default. A
-single-focus session can run shorter, about 20 to 30 minutes, and the
-start screen shows the honest estimate. Moves come from Ask AI's program
-synthesis and the 51 in the exercise list.
+Pick what you want to work on before you press Start: **Kettlebell** (the
+default), **Mix** (the 35-minute session, `SESSION_MINUTES` in
+`docs/program.js`), **Upper body**, **Lower body**, **Arms**, or **Knee
+recovery**. A single-focus session can run shorter, about 20 to 30
+minutes, and the start screen shows the honest estimate. Moves come from
+Ask AI's program synthesis and the 51 in the exercise list, plus 11
+kettlebell moves, each with a checked YouTube demo.
 
 - **Warm-up, about 5 minutes:** a pulse raiser, a hip hinge, a shoulder
   move, a glute move, and a squat pattern.
+- **Kettlebell main (the default):** one bell. Every session has the
+  two-hand swing, the goblet squat, the halo, and a row, plus a press, and
+  covers all five patterns: hinge (deadlift, swing), squat (goblet squat,
+  goblet reverse lunge), push (single-arm press, floor press), pull
+  (bent-over row, one-arm row), and core (halo, around the world,
+  suitcase carry). 2 sets each, 45 seconds of rest after hinge and squat
+  sets, 30 after the rest. About 25 to 30 minutes in all.
 - **Mix main, about 25 minutes:** 8 moves, 2 per focus area, in this
   order: lower body, upper body, knee recovery, arms. Lower-body moves
   are 3 straight sets (2 when the session would run past 36 minutes), the
@@ -74,11 +82,12 @@ Doses are starting points from the synthesis, not a personal prescription.
   "Workout complete" with exercises done and total time, and marks the day
   and the focus that was done on the weekly calendar.
 - One demo video at a time, never autoplaying, from YouTube's
-  privacy-enhanced domain. Later sets show no video.
+  privacy-enhanced domain. Every set of a move keeps its demo, and the
+  player does not reload between sets.
 - The screen stays awake during a session where the browser supports it.
 
 Saves from the earlier phase, workout-type, and first guided versions load
-quietly: the trained days are kept, the last focus defaults to Mix, and
+quietly: the trained days are kept, the focus starts on Kettlebell, and
 the phase, type, checklist, and check-in data are dropped.
 
 ## Run it
@@ -121,7 +130,7 @@ adaptive-workout-coach/
 │   ├── session-engine.js   # Guided session state machine (shared)
 │   ├── session-screens.js  # Start, exercise, rest, finish screens (shared)
 │   ├── session.css         # Layout and session styles (shared)
-│   ├── program.js          # The 51 moves and the 35-minute session builder
+│   ├── program.js          # The moves (51 + 11 kettlebell) and the session builder
 │   ├── app.js              # Calendar store, old-save migration, page wiring
 │   ├── styles.css          # Colors, light/dark aware
 │   └── specs/guided-session.md

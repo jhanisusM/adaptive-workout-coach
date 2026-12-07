@@ -92,18 +92,19 @@ test('no jumping anywhere in the adult session', () => {
   each(plan => plan.slots.forEach(s => assert.doesNotMatch(s.name, /jump(?!ing jack)|hop|plyo/i, s.name)));
 });
 
-test('demos only on the first set; every demo is a real https YouTube link', () => {
-  each(plan => {
+test('every set of a move keeps the same demo; every demo is a real https YouTube link', () => {
+  ['mix', 'Kettlebell'].forEach(focus => each(plan => {
     plan.slots.forEach(s => {
-      if (/-set[23]$/.test(s.id)) assert.strictEqual(s.demoUrl, '');
-      else if (s.demoUrl) assert.ok(SE.embedUrl(s.demoUrl).indexOf('https://www.youtube-nocookie.com/embed/') === 0, s.demoUrl);
+      assert.strictEqual(s.demoUrl, moveOf(s).url, s.id);
+      assert.ok(SE.embedUrl(s.demoUrl).indexOf('https://www.youtube-nocookie.com/embed/') === 0, s.demoUrl);
     });
-  });
+  }, focus));
 });
 
 test('every move in exercises-adult.json is in the app with its exact URL; no yoga', () => {
-  const byName = new Map(AP.MOVES.map(m => [m.jsonName || m.name, m]));
-  assert.strictEqual(AP.MOVES.length, SOURCE.length);
+  const fromSource = AP.MOVES.filter(m => AP.KETTLEBELL_MOVES.indexOf(m) === -1);
+  const byName = new Map(fromSource.map(m => [m.jsonName || m.name, m]));
+  assert.strictEqual(fromSource.length, SOURCE.length);
   SOURCE.forEach(e => {
     const move = byName.get(e.nameOfExercise);
     assert.ok(move, e.nameOfExercise);
@@ -125,17 +126,34 @@ test('every generated session lands between 32 and 37 minutes', () => {
 });
 
 const FOCUS_SEEDS = 5000;
-const SINGLE = ['Upper', 'Lower', 'Arms', 'Knee'];
-const PAIRS_EXPECT = { Lower: ['squat', 'hinge'], Upper: ['push', 'pull'], Knee: ['quad', 'stabilizer'], Arms: ['biceps', 'triceps'] };
+const SINGLE = ['Kettlebell', 'Upper', 'Lower', 'Arms', 'Knee'];
+const PAIRS_EXPECT = AP.PATTERNS;
 function eachFocus(focus, n, fn) {
   for (let seed = 0; seed < n; seed++) fn(AP.buildSession({ focus: focus, rand: AP.seeded(seed * 104729 + 17) }), seed);
 }
 
-test('the focus list is Mix plus the four single-focus options', () => {
-  assert.deepStrictEqual(AP.FOCUS_OPTIONS.map(o => o.id), ['mix', 'Upper', 'Lower', 'Arms', 'Knee']);
-  assert.strictEqual(AP.normalizeFocus(undefined), 'mix');
-  assert.strictEqual(AP.normalizeFocus('nope'), 'mix');
+test('the focus list is Kettlebell (the default), Mix, and the four single-focus options', () => {
+  assert.deepStrictEqual(AP.FOCUS_OPTIONS.map(o => o.id), ['Kettlebell', 'mix', 'Upper', 'Lower', 'Arms', 'Knee']);
+  assert.strictEqual(AP.DEFAULT_FOCUS, 'Kettlebell');
+  assert.strictEqual(AP.normalizeFocus(undefined), 'Kettlebell');
+  assert.strictEqual(AP.normalizeFocus('nope'), 'Kettlebell');
+  assert.strictEqual(AP.normalizeFocus('mix'), 'mix');
   assert.strictEqual(AP.normalizeFocus('Knee'), 'Knee');
+});
+
+test('kettlebell sessions use only the bell, cover all five patterns, and always include the halo, goblet squat, swing, and a row', () => {
+  AP.KETTLEBELL_MOVES.forEach(m => {
+    assert.deepStrictEqual(m.equipment, ['kettlebell'], m.id);
+    assert.match(m.url, /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/, m.id);
+    assert.ok(m.cue && m.description && m.dose, m.id);
+  });
+  eachFocus('Kettlebell', 400, plan => {
+    const ids = mainMoves(plan).map(m => m.id);
+    ['kettlebell-halo', 'kettlebell-goblet-squat', 'kettlebell-swing', 'one-arm-kettlebell-row'].forEach(id => assert.ok(ids.indexOf(id) !== -1, id));
+    plan.slots.filter(s => s.phase === 'main').forEach(s => {
+      assert.strictEqual(s.restSec, /kb-(hinge|squat)/.test(moveOf(s).role) ? 45 : 30, s.id);
+    });
+  });
 });
 
 test('picking a single focus builds a session whose main moves are only that group', () => {
