@@ -26,9 +26,24 @@ Or open `ios/WorkoutCoach.xcodeproj` and press Run.
 - **Your own iPhone, quickest:** plug it in, pick it as the run
   destination in Xcode, set your team under Signing & Capabilities, and
   press Run. With a free Apple account the install lasts 7 days.
-- **TestFlight:** needs the Apple Developer Program, an app record in App
-  Store Connect with the bundle id `io.github.jhanisusM.WorkoutCoach` (change
-  it under Signing if you want another), and an app icon. Then Product >
-  Archive, and either Distribute App > App Store Connect from Xcode, or
-  export the `.ipa` and upload it with Transporter. The build shows up in
-  TestFlight after Apple processes it.
+- **TestFlight with Transporter:**
+  1. Xcode > Settings > Accounts: sign in with an Apple ID on the team
+     (Admin or App Manager role).
+  2. App Store Connect > Apps > + New App: platform iOS, bundle id
+     `io.github.jhanisusM.WorkoutCoach` (register it first under
+     Certificates, Identifiers & Profiles if it is not offered).
+  3. Build the upload file:
+
+     ```bash
+     bash ios/scripts/build-for-transporter.sh TEAM_ID
+     ```
+
+     It archives a Release build with a fresh build number and writes
+     `ios/build/WorkoutCoach.ipa`.
+  4. Open Transporter, sign in, drag in `WorkoutCoach.ipa`, press Deliver.
+  5. After Apple processes it (10 to 30 minutes), App Store Connect >
+     TestFlight: add yourself as an internal tester, then install from the
+     TestFlight app on the iPhone.
+
+The app icon is drawn by `ios/scripts/make-icon.swift`
+(`cd ios && swift scripts/make-icon.swift`).
