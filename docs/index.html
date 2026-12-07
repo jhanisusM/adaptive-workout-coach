@@ -7,7 +7,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <title>Adaptive Workout Coach: a guided strength workout</title>
-<meta name="description" content="Adaptive Workout Coach: a guided strength workout with dumbbells and bands. Pick a focus, then warm-up, main moves, and a cool-down, one move at a time.">
+<meta name="description" content="Adaptive Workout Coach: a guided strength workout with a kettlebell, dumbbells, and bands. Pick a focus, then warm-up, main moves, and a cool-down, one move at a time.">
 <link rel="stylesheet" href="session.css">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -15,20 +15,15 @@
 <main class="page">
   <header class="intro">
     <h1 class="app-title">Adaptive Workout Coach</h1>
-    <p class="lede hide-unless-idle">Pick what you want to work on, press Start, and follow along. Mix is a 35-minute session of upper body, lower body, arms, and knee recovery. A single focus can run shorter.</p>
+    <p class="lede hide-unless-idle">Pick what you want to work on, press Start, and follow along. Kettlebell is a 25 to 30 minute session with one bell. Mix is a 35-minute session of upper body, lower body, arms, and knee recovery.</p>
   </header>
 
   <p class="app-notice" id="appNotice" role="status" data-testid="app-notice" hidden></p>
 
   <div class="hide-unless-idle focus-picker">
     <label class="panel-label" for="focusSelect" id="focusHeading">What do you want to work on?</label>
-    <select id="focusSelect" data-testid="focus-select" aria-labelledby="focusHeading">
-      <option value="mix">Mix (upper, lower, arms, and knee recovery)</option>
-      <option value="Upper">Upper body</option>
-      <option value="Lower">Lower body</option>
-      <option value="Arms">Arms</option>
-      <option value="Knee">Knee recovery</option>
-    </select>
+    <!-- Options come from AdultProgram.FOCUS_OPTIONS (docs/program.js). -->
+    <select id="focusSelect" data-testid="focus-select" aria-labelledby="focusHeading"></select>
   </div>
 
   <div id="session" data-testid="session-root"></div>

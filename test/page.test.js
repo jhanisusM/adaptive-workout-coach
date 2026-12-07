@@ -46,6 +46,9 @@ function openPage(options) {
   };
   return page;
 }
+/* A current save with Mix picked, for tests that walk a Mix session. */
+const MIX_SAVE = { 'awc-demo-v1': JSON.stringify({ version: 6, lastFocus: 'mix', completions: {}, focusLog: {} }) };
+
 async function advance(page, seconds) {
   page.clock.now += seconds * 1000;
   await page.wait(300);
@@ -54,7 +57,7 @@ async function advance(page, seconds) {
 test('the start screen shows the plan summary and Start, not the whole catalog', async () => {
   const p = openPage();
   assert.strictEqual(p.status(), 'idle');
-  assert.match(p.text('session-title'), /35-minute/);
+  assert.match(p.text('session-title'), /kettlebell session/);
   assert.match(p.text('time-estimate'), /^About \d+ minutes\.$/);
   assert.match(p.text('exercise-count'), /^\d+ exercises/);
   const phases = Array.from(p.q('phase-breakdown').children).map(li => li.getAttribute('data-phase'));
@@ -67,14 +70,18 @@ test('the start screen shows the plan summary and Start, not the whole catalog',
   p.close();
 });
 
-test('the start screen has a focus select, defaulting to Mix', () => {
+test('the start screen has a focus select, Kettlebell first and picked by default', () => {
   const p = openPage();
   const sel = p.q('focus-select');
   assert.ok(p.visible('focus-select'));
-  assert.strictEqual(sel.value, 'mix');
-  assert.deepStrictEqual(Array.from(sel.options).map(o => o.value), ['mix', 'Upper', 'Lower', 'Arms', 'Knee']);
+  assert.strictEqual(sel.value, 'Kettlebell');
+  assert.deepStrictEqual(Array.from(sel.options).map(o => o.value), ['Kettlebell', 'mix', 'Upper', 'Lower', 'Arms', 'Knee']);
   assert.match(p.doc.getElementById('focusHeading').textContent, /What do you want to work on/);
-  assert.match(p.text('session-title'), /35-minute/);
+  assert.match(p.text('session-title'), /kettlebell session/);
+  p.q('plan-list').closest('details').open = true;
+  const main = Array.from(p.q('plan-list').querySelectorAll('ol')[1].querySelectorAll('li')).map(li => li.textContent).join('|');
+  ['Kettlebell Halo', 'Kettlebell Goblet Squat', 'Two-Hand Kettlebell Swing'].forEach(n => assert.ok(main.indexOf(n) !== -1, n));
+  assert.match(main, /Kettlebell (Bent-Over )?Row|One-Arm Kettlebell Row/);
   ['#typePicker', '#phaseCard', '#phasePicker', '.checklist', '#checkinModal', '[data-type]', '[data-phase-btn]']
     .forEach(sel => assert.strictEqual(p.doc.querySelector(sel), null, sel));
   p.close();
@@ -157,7 +164,7 @@ test('Start runs the warm-up hands-free: exercise screen, one demo, controls', (
 });
 
 test('a full session: timed countdowns, rests with Up next, skip, pause, reload, finish', async () => {
-  const p = openPage();
+  const p = openPage({ saved: MIX_SAVE });
   p.click('btn-start');
   let steps = 0;
   let sawRest = false;
@@ -266,7 +273,7 @@ test('phase-era and type-era saves load quietly: no notice, days kept, old timer
     assert.strictEqual(p.q('app-notice').hidden, true, name);
     assert.strictEqual(p.status(), 'idle', name);
     const store = JSON.parse(p.storage()['awc-demo-v1']);
-    assert.deepStrictEqual(store, { version: 5, lastFocus: 'mix', completions: OLD[name].completions, focusLog: {} }, name);
+    assert.deepStrictEqual(store, { version: 6, lastFocus: 'Kettlebell', completions: OLD[name].completions, focusLog: {} }, name);
     p.close();
   });
 });

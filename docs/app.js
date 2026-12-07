@@ -10,7 +10,8 @@
 
   const LS_KEY = 'awc-demo-v1';
   const SESSION_KEY = 'awc-guided-session-v1';
-  const STORE_VERSION = 5;
+  /* Version 6 added the Kettlebell focus and made it the default. */
+  const STORE_VERSION = 6;
   const BACKUP_KEEP = 3;
   const NOTICE_CORRUPT = 'Saved data could not be read, so the calendar was reset to a fresh start.';
   const NOTICE_PARTIAL = 'Some saved days could not be read and were dropped. The rest of your calendar was kept.';
@@ -43,7 +44,7 @@
   }
 
   /* ---------- store ---------- */
-  function defaultStore() { return { version: STORE_VERSION, lastFocus: 'mix', completions: {}, focusLog: {} }; }
+  function defaultStore() { return { version: STORE_VERSION, lastFocus: AP.DEFAULT_FOCUS, completions: {}, focusLog: {} }; }
 
   function sanitizeFocus(value) { return AP.normalizeFocus(value); }
 
@@ -70,7 +71,7 @@
       const list = Array.isArray(raw[key]) ? raw[key] : [raw[key]];
       const kept = [];
       list.forEach(item => {
-        if (item === 'mix' || item === 'Upper' || item === 'Lower' || item === 'Arms' || item === 'Knee') kept.push(item);
+        if (AP.FOCUS_IDS.indexOf(item) !== -1) kept.push(item);
         else repaired = true;
       });
       if (kept.length) out[key] = kept;
@@ -78,9 +79,10 @@
     return { value: out, repaired: repaired };
   }
 
-  /* Loads any earlier save (phase era, workout-type era, guided v4, or
-   * v5). Trained days carry over. A missing last focus becomes Mix, with
-   * no notice. Phase, unlocked phase, phase sessions, workout type,
+  /* Loads any earlier save (phase era, workout-type era, guided v4, v5,
+   * or v6). Trained days carry over. A save from before v6 starts on the
+   * new default focus (Kettlebell) once; a v6 save keeps its last focus.
+   * A missing or unknown last focus becomes the default, with no notice. Phase, unlocked phase, phase sessions, workout type,
    * checklist, checks, symptoms, workout days, and the old timer session
    * are dropped quietly. Only malformed trained days or a broken focus
    * log trigger the partial notice. */
@@ -88,7 +90,7 @@
     if (!isPlainObject(raw)) return { state: defaultStore(), changed: true, notice: NOTICE_CORRUPT };
     const completions = sanitizeCompletions(raw.completions, Object.prototype.hasOwnProperty.call(raw, 'completions'));
     const focusLog = sanitizeFocusLog(raw.focusLog, Object.prototype.hasOwnProperty.call(raw, 'focusLog'));
-    const lastFocus = sanitizeFocus(raw.lastFocus);
+    const lastFocus = raw.version === STORE_VERSION ? sanitizeFocus(raw.lastFocus) : AP.DEFAULT_FOCUS;
     const state = { version: STORE_VERSION, lastFocus: lastFocus, completions: completions.value, focusLog: focusLog.value };
     const repaired = completions.repaired || focusLog.repaired;
     return { state: state, changed: JSON.stringify(state) !== JSON.stringify(raw), notice: repaired ? NOTICE_PARTIAL : null };
@@ -134,14 +136,14 @@
    * label. Mix is the fallback. */
   function focusFromEngine(engine) {
     const state = engine.getState();
-    const match = /^adult-(mix|Upper|Lower|Arms|Knee)-/.exec(state.planId || '');
-    if (match) return match[1];
+    const match = /^adult-([A-Za-z]+)-/.exec(state.planId || '');
+    if (match && AP.FOCUS_IDS.indexOf(match[1]) !== -1) return match[1];
     const labels = [];
     (state.slots || []).forEach(s => {
       if (s.phase === 'main' && s.focus && labels.indexOf(s.focus) === -1) labels.push(s.focus);
     });
     if (labels.length === 1) {
-      const hit = AP.FOCUS.find(id => AP.FOCUS_LABEL[id] === labels[0]);
+      const hit = Object.keys(AP.FOCUS_LABEL).find(id => AP.FOCUS_LABEL[id] === labels[0]);
       if (hit) return hit;
     }
     return 'mix';
@@ -225,7 +227,16 @@
     });
 
     function renderFocus() {
-      $('focusSelect').value = store.lastFocus;
+      const select = $('focusSelect');
+      if (!select.options.length) {
+        AP.FOCUS_OPTIONS.forEach(o => {
+          const option = doc.createElement('option');
+          option.value = o.id;
+          option.textContent = o.name;
+          select.appendChild(option);
+        });
+      }
+      select.value = store.lastFocus;
     }
     $('focusSelect').addEventListener('change', () => {
       store.lastFocus = sanitizeFocus($('focusSelect').value);

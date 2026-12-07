@@ -3,9 +3,9 @@
 Adaptive Workout Coach is a lightweight guided workout app: pure HTML, CSS,
 and JavaScript, no build step, no server, no accounts. It runs as a static
 site (GitHub Pages serves the docs/ folder). Open the URL, press Start once,
-and follow a strength session one move at a time with dumbbells,
-resistance bands, and bodyweight. A focus menu on the start screen offers
-Mix (the 35-minute session of upper body, lower body, arms, and knee
+and follow a strength session one move at a time with a kettlebell,
+dumbbells, resistance bands, and bodyweight. A focus menu on the start
+screen offers Kettlebell (the default), Mix (the 35-minute session of upper body, lower body, arms, and knee
 recovery) plus shorter single-focus sessions of about 20 to 30 minutes.
 
 ## The program
@@ -16,6 +16,9 @@ single-focus session uses only that group's main moves.
 
 - Warm-up, about 5 minutes: pulse raiser, hip hinge, shoulder, glute, and
   squat pattern, with 10 seconds between.
+- Kettlebell main (default): one bell, all five patterns (hinge, squat,
+  push, pull, core). Always the swing, goblet squat, halo, and a row.
+  2 sets each, about 25 to 30 minutes for the whole session.
 - Mix main, about 25 minutes: 8 moves, 2 per focus area in this order:
   lower body, upper body, knee recovery, arms. Lower-body moves are 3
   straight sets (2 if the session would pass 36 minutes), the others 2.
@@ -43,13 +46,13 @@ consult a clinician before starting.
 - One state object in localStorage (awc-guided-session-v1) so a reload
   resumes the same move and time. Cleared on finish or End.
 - One demo video at a time from youtube-nocookie.com, never autoplay,
-  sandboxed, rel=0. Later sets show no video. URLs are never invented.
+  sandboxed, rel=0. Every set keeps its demo. URLs are never invented.
 - Screen Wake Lock where supported, polite live announcements, reduced
   motion respected, mobile first.
-- A Sun-Sat calendar of trained days under awc-demo-v1 (schema version 5),
+- A Sun-Sat calendar of trained days under awc-demo-v1 (schema version 6),
   including the last focus and a log of which focus was done. Older
   phase-era, workout-type-era, and guided v4 saves load quietly and keep
-  their trained days, defaulting to Mix.
+  their trained days and start on Kettlebell.
 - No accounts, no analytics, no tracking, no personal data.
 
 ## Project layout
@@ -59,7 +62,7 @@ consult a clinician before starting.
   frames from https://www.youtube-nocookie.com only.
 - docs/session-engine.js, docs/session-screens.js, docs/session.css: the
   guided session, shared byte-for-byte with the kids workout app.
-- docs/program.js: the 51 moves and the focus-aware session builder.
+- docs/program.js: the 51 moves, 11 kettlebell moves, and the focus-aware session builder.
 - docs/app.js: calendar store, last focus, focus log, migration, page wiring.
 - docs/styles.css: colors, light/dark aware.
 - docs/specs/guided-session.md: the session spec. docs/specs/pick-focus.md:

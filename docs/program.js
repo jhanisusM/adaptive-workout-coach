@@ -1,12 +1,14 @@
 'use strict';
-/* Adaptive Workout Coach program: the 35-minute adult session.
+/* Adaptive Workout Coach program: the session builder.
  *
  * Source of truth: Ask AI's synthesis (exercise table, session rule,
  * timing check, safety notes). Names, descriptions, and YouTube URLs come
  * from Ask AI's checked exercises-adult.json pool (51 moves), used as given.
+ * The kettlebell group (KETTLEBELL_MOVES) was added on top of that pool;
+ * each of its demo links was checked to exist and allow embedding.
  *
- * Equipment is bodyweight, dumbbells, and resistance bands. Each main set
- * is its own screen. workSec estimates a reps set (about 3 seconds a rep,
+ * Equipment is bodyweight, dumbbells, resistance bands, and one kettlebell.
+ * Each main set is its own screen. workSec estimates a reps set (about 3 seconds a rep,
  * 4 with a slow 3-second lowering, both sides for per-side moves) and only
  * feeds the time estimate. */
 (function (root) {
@@ -23,9 +25,12 @@
   const LOWER_REST_SEC = 45;
   const MAIN_REST_SEC = 30;
   const KNEE_CAUTION = 'Stop if you feel sharp pain.';
+  /* The four groups a Mix session draws from, in Mix order. */
   const FOCUS = ['Lower', 'Upper', 'Knee', 'Arms'];
-  const FOCUS_LABEL = { Lower: 'Lower body', Upper: 'Upper body', Knee: 'Knee recovery', Arms: 'Arms' };
+  const FOCUS_LABEL = { Kettlebell: 'Kettlebell', Lower: 'Lower body', Upper: 'Upper body', Knee: 'Knee recovery', Arms: 'Arms' };
+  /* Picker order. The first entry is the default for a new or unknown focus. */
   const FOCUS_OPTIONS = [
+    { id: 'Kettlebell', name: 'Kettlebell (swing, halo, goblet squat, rows)' },
     { id: 'mix', name: 'Mix (upper, lower, arms, and knee recovery)' },
     { id: 'Upper', name: 'Upper body' },
     { id: 'Lower', name: 'Lower body' },
@@ -36,6 +41,8 @@
   const FOCUS_MIN_SEC = 20 * 60;
   const FOCUS_MAX_SEC = 30 * 60;
   const FOCUS_MIN_MOVES = 4;
+  const DEFAULT_FOCUS = FOCUS_OPTIONS[0].id;
+  const FOCUS_IDS = FOCUS_OPTIONS.map(o => o.id);
   const SETS = { Lower: 3, Upper: 2, Knee: 2, Arms: 2 };
 
   const t = (seconds, label) => ({ kind: 'time', seconds: seconds, label: label || seconds + ' sec' });
@@ -44,11 +51,13 @@
   const BW = ['bodyweight'];
   const DB = ['dumbbells'];
   const BAND = ['bands'];
+  const KB = ['kettlebell'];
 
   /* role: which slot of the session rule may draw the move.
    *   warm-up: warm-pulse, warm-hinge, warm-shoulder, warm-glute, warm-squat
    *   main:    Lower squat|hinge, Upper push|pull, Knee quad|stabilizer,
-   *            Arms biceps|triceps
+   *            Arms biceps|triceps,
+   *            Kettlebell kb-hinge|kb-squat|kb-push|kb-pull|kb-core
    *   cool-down: walk, calf-ham, chest-shoulder, hip-quad, cool-extra
    *   library: in Ask AI's pool, not drawn by the session rule (no dose). */
   const MOVES = [
@@ -275,30 +284,97 @@
       url: 'https://www.youtube.com/watch?v=53AqckwzW9Y' },
   ];
 
+  /* ---- Main: kettlebell (one bell). Not in exercises-adult.json. Rests
+   * 45 s after hinge and squat sets, 30 s after the rest. A staple is
+   * drawn first for its pattern, so every kettlebell session has the
+   * swing, the goblet squat, the halo, and a row. ---- */
+  const KETTLEBELL_MOVES = [
+    { id: 'kettlebell-deadlift', name: 'Kettlebell Deadlift', phase: 'main', focus: 'Kettlebell', role: 'kb-hinge', equipment: KB,
+      cue: 'Bell between the feet, hips back, flat back, stand tall and squeeze.', dose: r(10, '8 to 10 reps', 30),
+      description: 'Stand over the bell, push the hips back with a flat back, grip the handle, and stand up tall. Lower it the same way.',
+      url: 'https://www.youtube.com/watch?v=PrELOSH4E5s' },
+    { id: 'kettlebell-swing', staple: true, name: 'Two-Hand Kettlebell Swing', phase: 'main', focus: 'Kettlebell', role: 'kb-hinge', equipment: KB,
+      cue: 'Hike the bell back, snap the hips forward, arms only guide it to chest height.', dose: r(15, '12 to 15 swings', 30),
+      caution: 'Clear the space in front and behind you. If the hinge is new, do deadlifts first.',
+      description: 'Hike the bell back between the legs, then drive the hips forward so it floats to chest height. It is a hip hinge, not a squat or an arm lift.',
+      url: 'https://www.youtube.com/watch?v=cY38L70lxro' },
+    { id: 'kettlebell-goblet-squat', staple: true, name: 'Kettlebell Goblet Squat', phase: 'main', focus: 'Kettlebell', role: 'kb-squat', equipment: KB, kneeLoad: true,
+      cue: 'Bell by the horns at the chest, elbows in, depth only as comfortable.', dose: r(10, '8 to 10 reps', 35),
+      description: 'Hold the bell by the horns at the chest and squat between the knees to a comfortable depth. Keep the heels down and the chest tall.',
+      url: 'https://www.youtube.com/watch?v=QilYZ20kVfM' },
+    { id: 'kettlebell-goblet-reverse-lunge', name: 'Kettlebell Goblet Reverse Lunge', phase: 'main', focus: 'Kettlebell', role: 'kb-squat', equipment: KB, kneeLoad: true,
+      cue: 'Bell at the chest, short step back, front knee over mid-foot.', dose: r(16, '8 each leg', 48),
+      description: 'Hold the bell at the chest, step back, and lower until the back knee hovers. Push up through the front foot.',
+      url: 'https://www.youtube.com/watch?v=y2jz7ot6r2I' },
+    { id: 'kettlebell-press', name: 'Single-Arm Kettlebell Press', phase: 'main', focus: 'Kettlebell', role: 'kb-push', equipment: KB,
+      cue: 'Bell in the rack, ribs down, glutes tight, press straight up.', dose: r(16, '6 to 8 each arm', 48),
+      description: 'Hold the bell at the shoulder, brace, and press it straight overhead, then lower it back to the rack with control.',
+      url: 'https://www.youtube.com/watch?v=ykyeHMRKQPU' },
+    { id: 'kettlebell-floor-press', name: 'Kettlebell Floor Press', phase: 'main', focus: 'Kettlebell', role: 'kb-push', equipment: KB,
+      cue: 'Lie down, elbow about 45 degrees, press up, lower until the arm touches the floor.', dose: r(16, '8 each arm', 48),
+      description: 'Lie on the back with the bell at the chest, press it straight up, and lower until the upper arm rests on the floor.',
+      url: 'https://www.youtube.com/watch?v=zGqkWqza2z8' },
+    { id: 'kettlebell-bent-over-row', name: 'Kettlebell Bent-Over Row', phase: 'main', focus: 'Kettlebell', role: 'kb-pull', equipment: KB,
+      cue: 'Hinge with a flat back, pull the bell to the belly, lower slowly.', dose: r(12, '10 to 12 reps', 40),
+      description: 'Hold the bell with both hands, hinge forward with a flat back, and row it toward the belly, then lower slowly.',
+      url: 'https://www.youtube.com/watch?v=vjM-TVScoao' },
+    { id: 'one-arm-kettlebell-row', staple: true, name: 'One-Arm Kettlebell Row', phase: 'main', focus: 'Kettlebell', role: 'kb-pull', equipment: KB,
+      cue: 'Staggered stance, flat back, elbow toward the hip, no twist.', dose: r(20, '10 each side', 60),
+      description: 'Hinge in a staggered stance and row the bell toward the hip with one arm. Keep the back flat and do not twist.',
+      url: 'https://www.youtube.com/watch?v=9Q9gwoXHn1o' },
+    { id: 'kettlebell-halo', staple: true, name: 'Kettlebell Halo', phase: 'main', focus: 'Kettlebell', role: 'kb-core', equipment: KB,
+      cue: 'Bell upside down by the horns, circle the head close, ribs down.', dose: r(10, '5 each direction', 30),
+      description: 'Hold the bell bottom-up by the horns and circle it slowly around the head, close to the neck. Switch direction halfway.',
+      url: 'https://www.youtube.com/watch?v=13SFATc-mJ4' },
+    { id: 'kettlebell-around-the-world', name: 'Kettlebell Around the World', phase: 'main', focus: 'Kettlebell', role: 'kb-core', equipment: KB,
+      cue: 'Pass the bell around the waist, hips still, switch direction halfway.', dose: r(16, '8 each direction', 32),
+      description: 'Pass the bell from hand to hand around the waist, keeping the hips and torso still. Switch direction halfway.',
+      url: 'https://www.youtube.com/watch?v=9uqGfOvtqn0' },
+    { id: 'kettlebell-suitcase-carry', name: 'Kettlebell Suitcase Carry', phase: 'main', focus: 'Kettlebell', role: 'kb-core', equipment: KB,
+      cue: 'Bell in one hand, stand tall, do not lean, slow steps.', dose: tSides(30, '30 sec each side'),
+      description: 'Hold the bell at your side like a suitcase and walk slowly, standing tall without leaning. Switch hands halfway.',
+      url: 'https://www.youtube.com/watch?v=BaRMAhD7SP4' },
+  ];
+  MOVES.push.apply(MOVES, KETTLEBELL_MOVES);
+
   const SAFETY_NOTES = [
     'Stop the session for chest pain, unusual shortness of breath, faintness, sharp joint pain, or a knee that catches, swells, or gives way.',
     'Knees track over mid-foot. Breathe through holds; do not hold your breath.',
-    'Bands: check for nicks, anchor them on something stable, never let go under tension.',
-    'Dumbbells: clear the floor, control the lowering, never drop a weight from overhead.',
   ];
+  /* Shown only when the session uses that equipment. */
+  const GEAR_NOTES = {
+    bands: 'Bands: check for nicks, anchor them on something stable, never let go under tension.',
+    dumbbells: 'Dumbbells: clear the floor, control the lowering, never drop a weight from overhead.',
+    kettlebell: 'Kettlebell: start light, keep a firm grip, and clear the space around you before swings.',
+  };
+  function notesFor(slots) {
+    const gear = new Set([].concat.apply([], slots.map(s => s.equipment)));
+    return SAFETY_NOTES.concat(Object.keys(GEAR_NOTES).filter(g => gear.has(g)).map(g => GEAR_NOTES[g]));
+  }
 
   const BY_ID = new Map(MOVES.map(m => [m.id, m]));
-  const byRole = role => MOVES.filter(m => m.role === role);
+  const BY_ROLE = MOVES.reduce((map, m) => map.set(m.role, (map.get(m.role) || []).concat([m])), new Map());
+  const byRole = role => BY_ROLE.get(role) || [];
 
   function pick(list, rand) {
     if (!list.length) throw new Error('no move available for this slot');
     return list[Math.floor(rand() * list.length)];
   }
 
-  const PAIRS = {
+  /* The movement patterns each group covers. A single-focus session
+   * includes every pattern of its group. */
+  const PATTERNS = {
     Lower: ['squat', 'hinge'],
     Upper: ['push', 'pull'],
     Knee: ['quad', 'stabilizer'],
     Arms: ['biceps', 'triceps'],
+    Kettlebell: ['kb-hinge', 'kb-squat', 'kb-push', 'kb-pull', 'kb-core'],
   };
+  /* Main sets of these patterns rest longer. */
+  const LONG_REST_ROLES = new Set(['squat', 'hinge', 'kb-squat', 'kb-hinge']);
 
   function normalizeFocus(focus) {
-    return FOCUS.indexOf(focus) !== -1 ? focus : 'mix';
+    return FOCUS_IDS.indexOf(focus) !== -1 ? focus : DEFAULT_FOCUS;
   }
 
   function shuffle(list, rand) {
@@ -317,20 +393,23 @@
   function pickMain(rand) {
     for (let attempt = 0; attempt < 50; attempt++) {
       const picks = [];
-      FOCUS.forEach(f => PAIRS[f].forEach(role => picks.push(pick(byRole(role), rand))));
+      FOCUS.forEach(f => PATTERNS[f].forEach(role => picks.push(pick(byRole(role), rand))));
       const uses = gear => picks.some(m => m.equipment.indexOf(gear) !== -1);
       if (uses('dumbbells') && uses('bands')) return picks;
     }
     throw new Error('could not draw a main block with dumbbells and bands');
   }
 
-  /* All unique main moves in one focus, alternating the two patterns so
-   * both appear even if the list is later trimmed. */
+  /* All unique main moves in one focus, taking the patterns in turn so
+   * each appears even if the list is later trimmed. */
   function pickFocusMoves(focus, rand) {
-    const pools = PAIRS[focus].map(role => shuffle(byRole(role), rand));
+    const pools = PATTERNS[focus].map(role => {
+      const pool = shuffle(byRole(role), rand);
+      return pool.filter(m => m.staple).concat(pool.filter(m => !m.staple));
+    });
     const out = [];
     const used = new Set();
-    const max = Math.max(pools[0].length, pools[1].length);
+    const max = Math.max.apply(null, pools.map(p => p.length));
     for (let i = 0; i < max; i++) {
       pools.forEach(pool => {
         const m = pool[i];
@@ -385,16 +464,18 @@
     }, extra || {});
   }
 
-  /* Sets of one move, each its own screen. Lower-body sets rest 45 s,
-   * everything else in the main block rests 30 s. */
+  /* Sets of one move, each its own screen. Squat and hinge sets rest 45 s,
+   * everything else in the main block rests 30 s. Every set keeps the
+   * demo; the screens reuse the open player while the URL stays the same,
+   * so it does not reload between sets. */
   function setSlots(move, sets) {
     const out = [];
+    const base = slotFor(move);
     for (let s = 1; s <= sets; s++) {
-      out.push(slotFor(move, {
+      out.push(Object.assign({}, base, {
         id: move.id + '-set' + s,
-        dose: Object.assign(slotFor(move).dose, { label: 'Set ' + s + ' of ' + sets + ' \u00b7 ' + move.dose.label }),
-        restSec: move.focus === 'Lower' ? LOWER_REST_SEC : MAIN_REST_SEC,
-        demoUrl: s === 1 ? move.url : '',
+        dose: Object.assign({}, base.dose, { label: 'Set ' + s + ' of ' + sets + ' \u00b7 ' + move.dose.label }),
+        restSec: LONG_REST_ROLES.has(move.role) ? LOWER_REST_SEC : MAIN_REST_SEC,
       }));
     }
     return out;
@@ -415,7 +496,7 @@
       targetMinutes: SESSION_MINUTES,
       focus: focus,
       transitionSec: TRANSITION_SEC,
-      notes: SAFETY_NOTES,
+      notes: notesFor(slots),
       slots: slots,
     };
     if (focus !== 'mix') plan.targetMinutes = Math.max(1, Math.round(SE.estimateSeconds(plan) / 60));
@@ -486,9 +567,13 @@
     FOCUS: FOCUS,
     FOCUS_LABEL: FOCUS_LABEL,
     FOCUS_OPTIONS: FOCUS_OPTIONS,
+    FOCUS_IDS: FOCUS_IDS,
+    DEFAULT_FOCUS: DEFAULT_FOCUS,
+    PATTERNS: PATTERNS,
     FOCUS_MIN_SEC: FOCUS_MIN_SEC,
     FOCUS_MAX_SEC: FOCUS_MAX_SEC,
     MOVES: MOVES,
+    KETTLEBELL_MOVES: KETTLEBELL_MOVES,
     SAFETY_NOTES: SAFETY_NOTES,
     byId: id => BY_ID.get(id) || null,
     normalizeFocus: normalizeFocus,
