@@ -30,7 +30,7 @@ Or open `ios/WorkoutCoach.xcodeproj` and press Run.
   1. Xcode > Settings > Accounts: sign in with an Apple ID on the team
      (Admin or App Manager role).
   2. App Store Connect > Apps > + New App: platform iOS, bundle id
-     `io.github.jhanisusM.WorkoutCoach` (register it first under
+     `io.github.jhanisusm.WorkoutCoach` (register it first under
      Certificates, Identifiers & Profiles if it is not offered).
   3. Build the upload file:
 
