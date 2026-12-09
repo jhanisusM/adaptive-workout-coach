@@ -1,7 +1,7 @@
 {
   "name": "adaptive-workout-coach",
   "private": true,
-  "description": "Static workout coach. The site in docs/ has no runtime dependencies.",
+  "description": "Bell Tolls: a static kettlebell workout site. The site in docs/ has no runtime dependencies.",
   "scripts": {
     "test": "node --test"
   },

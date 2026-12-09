@@ -1,6 +1,6 @@
-# Adaptive Workout Coach
+# Bell Tolls
 
-Adaptive Workout Coach is a small kettlebell workout app: pure HTML, CSS,
+Bell Tolls is a small kettlebell workout app: pure HTML, CSS,
 and JavaScript, no build step, no server, no accounts. It runs as a static
 site (GitHub Pages serves the docs/ folder), and an iPhone app in ios/ runs
 the same JavaScript.

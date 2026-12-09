@@ -1,5 +1,5 @@
 'use strict';
-/* Adaptive Workout Coach program: one kettlebell, a random pick of moves
+/* Bell Tolls program: one kettlebell, a random pick of moves
  * for the day, done in cycles.
  *
  * Each day gets DAILY_MOVES moves drawn at random from MOVES. The draw is

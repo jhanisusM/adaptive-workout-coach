@@ -1,4 +1,4 @@
-# Adaptive Workout Coach
+# Bell Tolls
 
 [Open the app](https://jhanisusM.github.io/adaptive-workout-coach/)
 
@@ -10,7 +10,7 @@ tracking.
 
 ## Disclaimer
 
-Adaptive Workout Coach is general fitness information, not medical advice,
+Bell Tolls is general fitness information, not medical advice,
 diagnosis, or treatment, and it does not create a patient relationship of any kind.
 Talk to your physician or physical therapist before starting, especially after
 an injury, surgery, or time on crutches. Stop and get medical help if you have
