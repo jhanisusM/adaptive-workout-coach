@@ -3,6 +3,9 @@ import SwiftUI
 /// Colors from docs/styles.css, so the app and the site look like one product.
 enum Theme {
     static let accent = Color(light: 0x6D28D9, dark: 0xA78BFA)
+    /// Text on an accent fill. Dark text in dark mode, like the site's
+    /// buttons: white on the light violet is too faint to read.
+    static let onAccent = Color(light: 0xFFFFFF, dark: 0x0B0B0F)
     static let accentSoft = Color(light: 0xEDE9FE, dark: 0x23202E)
     static let ink = Color(light: 0x1E1B4B, dark: 0xF1F5F9)
     static let muted = Color(light: 0x5B6478, dark: 0xA5ADCF)
@@ -87,7 +90,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.title3.bold())
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onAccent)
             .frame(maxWidth: .infinity, minHeight: tall ? 64 : 52)
             .background(Theme.accent.opacity(configuration.isPressed ? 0.8 : 1),
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
