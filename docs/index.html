@@ -6,46 +6,29 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<title>Adaptive Workout Coach: a guided strength workout</title>
-<meta name="description" content="Adaptive Workout Coach: a guided strength workout with a kettlebell, dumbbells, and bands. Pick a focus, then warm-up, main moves, and a cool-down, one move at a time.">
-<link rel="stylesheet" href="session.css">
+<title>Adaptive Workout Coach</title>
+<meta name="description" content="Adaptive Workout Coach: five random kettlebell moves a day, a running clock, and a cycle counter.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-session="idle">
 <main class="page">
-  <header class="intro">
-    <h1 class="app-title">Adaptive Workout Coach</h1>
-    <p class="lede hide-unless-idle">Pick what you want to work on, press Start, and follow along. Kettlebell is a 25 to 30 minute session with one bell. Mix is a 35-minute session of upper body, lower body, arms, and knee recovery.</p>
-  </header>
+  <h1 class="app-title">Adaptive Workout Coach</h1>
 
   <p class="app-notice" id="appNotice" role="status" data-testid="app-notice" hidden></p>
 
-  <div class="hide-unless-idle focus-picker">
-    <label class="panel-label" for="focusSelect" id="focusHeading">What do you want to work on?</label>
-    <!-- Options come from AdultProgram.FOCUS_OPTIONS (docs/program.js). -->
-    <select id="focusSelect" data-testid="focus-select" aria-labelledby="focusHeading"></select>
-  </div>
+  <section class="card session" id="session" data-testid="session-root" aria-label="Workout"></section>
 
-  <div id="session" data-testid="session-root"></div>
-
-  <section class="card hide-when-active" aria-labelledby="weekHeading">
+  <section class="card" id="weekCard" aria-labelledby="weekHeading">
     <h2 id="weekHeading">This week</h2>
     <p class="muted small" id="calProgress" data-testid="cal-progress">0 days trained this week</p>
     <div class="week-grid" id="weekGrid" data-testid="week-grid"></div>
-    <p class="muted small">A day is marked when you finish a session with at least one exercise done.</p>
   </section>
-
-  <p class="footer-note hide-when-active">
-    No accounts, no tracking. Progress is stored in this browser only. Demo videos load from YouTube's privacy-enhanced domain, one at a time.
-  </p>
 </main>
 
 <footer class="disclaimer-footer" id="disclaimerFooter" data-testid="disclaimer-footer">
   <p><a href="https://github.com/jhanisusM/adaptive-workout-coach#disclaimer" rel="noopener noreferrer">Personal research project. Not medical advice; use at your own risk.</a></p>
 </footer>
 
-<script src="session-engine.js"></script>
-<script src="session-screens.js"></script>
 <script src="program.js"></script>
 <script src="app.js"></script>
 </body>

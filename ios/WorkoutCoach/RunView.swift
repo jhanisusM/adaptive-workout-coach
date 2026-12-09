@@ -1,161 +1,135 @@
 import SwiftUI
 
+/// The running workout: a clock that keeps going, the cycle count, a big
+/// +1 Cycle button, and today's moves with a short demo for each.
 struct RunView: View {
     @Environment(CoachCore.self) private var core
     let snapshot: Snapshot
-
-    private var shown: Slot? { snapshot.isRest ? (snapshot.next ?? snapshot.current) : snapshot.current }
+    @State private var openMove: String?
+    @State private var confirmFinish = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                header
-                if snapshot.isRest { restBody } else { exerciseBody }
-                if let id = shown?.videoID {
-                    DemoVideoView(videoID: id, title: shown?.name ?? "Demo")
-                        .id(id)
-                }
+            VStack(alignment: .leading, spacing: 16) {
+                counters
+                Button("+1 Cycle") { core.addCycle() }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("btn-cycle")
+                moveList
                 controls
             }
             .padding()
         }
-        .task(id: snapshot.isActive) {
-            while !Task.isCancelled {
-                core.tick()
-                try? await Task.sleep(for: .milliseconds(250))
+        .confirmationDialog(finishTitle, isPresented: $confirmFinish, titleVisibility: .visible) {
+            Button(snapshot.cycles > 0 ? "Save workout" : "End without saving", role: snapshot.cycles > 0 ? ButtonRole?.none : .destructive) {
+                openMove = nil
+                core.finish()
             }
+            Button("Keep going", role: .cancel) {}
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(phaseText).font(.subheadline.weight(.bold)).foregroundStyle(Theme.accent)
-                Spacer()
-                if snapshot.isPaused {
-                    Text("PAUSED").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Theme.cautionSoft, in: Capsule()).foregroundStyle(Theme.caution)
+    private var finishTitle: String {
+        let minutes = Int((snapshot.elapsedMs(at: .now) / 60000).rounded())
+        return snapshot.cycles > 0
+            ? "Finish and save \(snapshot.cycles) \(snapshot.cycles == 1 ? "cycle" : "cycles") in \(minutes) min?"
+            : "No cycles counted yet. End without saving?"
+    }
+
+    private var counters: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(Clock.elapsed(snapshot.elapsedMs(at: context.date)))
+                        .font(.system(size: 76, weight: .heavy, design: .rounded).monospacedDigit())
+                        .foregroundStyle(Theme.ink)
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("clock")
                 }
-                Text("Total \(Clock.elapsed(snapshot.elapsedMs))").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.muted)
+                Text(snapshot.isPaused ? "Paused" : "of about \(snapshot.targetMinutes) min")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(snapshot.isPaused ? Theme.caution : Theme.muted)
             }
-            ProgressView(value: snapshot.progress)
-                .accessibilityValue("\(snapshot.doneCount) of \(snapshot.total) done")
-            Text(snapshot.isRest ? "Next: exercise \(snapshot.index + 2) of \(snapshot.total)" : "Exercise \(snapshot.index + 1) of \(snapshot.total)")
-                .font(.footnote).foregroundStyle(Theme.muted)
-        }
-    }
-
-    private var phaseText: String {
-        guard let slot = shown else { return "" }
-        let phase = Phase.label(slot.phase)
-        return slot.phase == "main" && !slot.focus.isEmpty ? "\(phase) · \(slot.focus)" : phase
-    }
-
-    private var countdown: some View {
-        Text(Clock.countdown(snapshot.remainingMs ?? 0))
-            .font(.system(size: 72, weight: .heavy, design: .rounded).monospacedDigit())
-            .foregroundStyle(Theme.ink)
-            .contentTransition(.numericText(countsDown: true))
-            .frame(maxWidth: .infinity)
-    }
-
-    private var restBody: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Rest").font(.largeTitle.bold()).foregroundStyle(Theme.ink)
-            countdown
-            if let next = snapshot.next {
-                Text("Up next: \(next.name) · \(next.dose.label)")
-                    .font(.headline).foregroundStyle(Theme.ink)
+            Spacer(minLength: 0)
+            VStack(spacing: 2) {
+                Text("\(snapshot.cycles)")
+                    .font(.system(size: 64, weight: .black, design: .rounded).monospacedDigit())
+                    .foregroundStyle(Theme.accent)
+                    .contentTransition(.numericText())
+                    .accessibilityIdentifier("cycle-count")
+                Text("cycles of \(snapshot.cycleGoal)")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Theme.muted)
             }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Cycle \(snapshot.cycles) of \(snapshot.cycleGoal)")
         }
         .card()
     }
 
-    private var exerciseBody: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let slot = snapshot.current {
-                Text(slot.name).font(.largeTitle.bold()).foregroundStyle(Theme.ink)
-                    .accessibilityIdentifier("exercise-name")
-                Text(slot.dose.label).font(.title3.weight(.semibold)).foregroundStyle(Theme.accent)
-                if slot.isTimed { countdown }
-                if !slot.note.isEmpty { Text(slot.note).foregroundStyle(Theme.ink) }
-                if !slot.caution.isEmpty {
-                    Label(slot.caution, systemImage: "exclamationmark.triangle.fill")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.caution)
+    private var moveList: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(snapshot.moves.enumerated()), id: \.element.id) { i, move in
+                VStack(alignment: .leading, spacing: 10) {
+                    Button {
+                        withAnimation(.snappy) { openMove = openMove == move.id ? nil : move.id }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text("\(i + 1)")
+                                .font(.subheadline.bold())
+                                .frame(width: 28, height: 28)
+                                .background(Theme.accentSoft, in: Circle())
+                                .foregroundStyle(Theme.accent)
+                            Text(move.name).font(.headline).foregroundStyle(Theme.ink)
+                            Spacer()
+                            Text(move.reps).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
+                            Image(systemName: openMove == move.id ? "chevron.down" : "play.fill")
+                                .font(.footnote).foregroundStyle(Theme.accent).frame(width: 18)
+                        }
+                        .frame(minHeight: 52)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(openMove == move.id ? "Hides the demo" : "Shows the demo")
+                    if openMove == move.id {
+                        Text(move.cue).font(.subheadline).foregroundStyle(Theme.ink)
+                        if let id = move.videoID {
+                            DemoVideoView(videoID: id, title: move.name).id(id)
+                        }
+                    }
                 }
-                if !slot.equipment.isEmpty {
-                    Text("Equipment: " + slot.equipment.joined(separator: ", "))
-                        .font(.footnote).foregroundStyle(Theme.muted)
-                }
+                .padding(.vertical, 4)
+                if i < snapshot.moves.count - 1 { Divider() }
             }
         }
         .card()
     }
 
     private var controls: some View {
-        VStack(spacing: 10) {
-            if snapshot.isConfirmingEnd { endConfirm } else { runButtons }
-        }
-    }
-
-    private var endConfirm: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("End this workout?").font(.headline)
-            Text("It will not be marked on your calendar.").font(.subheadline).foregroundStyle(Theme.muted)
-            HStack(spacing: 10) {
-                Button("Keep going") { core.cancelEnd() }.buttonStyle(PrimaryButtonStyle(tall: false))
-                Button("End workout") { core.confirmEnd() }.buttonStyle(SecondaryButtonStyle(tint: Theme.caution))
+        HStack(spacing: 8) {
+            if snapshot.isPaused {
+                Button("Resume") { core.resume() }.buttonStyle(SecondaryButtonStyle())
+            } else {
+                Button("Pause") { core.pause() }.buttonStyle(SecondaryButtonStyle())
             }
-        }
-        .card()
-    }
-
-    @ViewBuilder private var runButtons: some View {
-        VStack(spacing: 10) {
-            if !snapshot.isPaused {
-                if snapshot.isRest {
-                    Button("Skip rest") { core.skipRest() }.buttonStyle(PrimaryButtonStyle())
-                } else {
-                    Button("Done") { core.done() }.buttonStyle(PrimaryButtonStyle())
-                        .accessibilityIdentifier("btn-done")
-                }
+            if snapshot.cycles > 0 {
+                Button("Undo") { core.undoCycle() }.buttonStyle(SecondaryButtonStyle())
+                    .accessibilityLabel("Undo cycle")
             }
-            HStack(spacing: 10) {
-                if snapshot.isPaused {
-                    Button("Resume") { core.resume() }.buttonStyle(PrimaryButtonStyle(tall: false))
-                } else {
-                    Button("Pause") { core.pause() }.buttonStyle(SecondaryButtonStyle())
-                }
-                if !snapshot.isRest && !snapshot.isPaused {
-                    Button("Skip") { core.skip() }.buttonStyle(SecondaryButtonStyle())
-                }
-                Button("End") { core.requestEnd() }.buttonStyle(SecondaryButtonStyle(tint: Theme.caution))
+            if snapshot.canShuffle {
+                Button {
+                    openMove = nil
+                    core.shuffle()
+                } label: { Image(systemName: "shuffle") }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityLabel("Shuffle moves")
             }
-        }
-    }
-}
-
-struct FinishView: View {
-    @Environment(CoachCore.self) private var core
-    let snapshot: Snapshot
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Image(systemName: "checkmark.seal.fill").font(.system(size: 48)).foregroundStyle(Theme.accent)
-                    Text("Workout complete").font(.largeTitle.bold()).foregroundStyle(Theme.ink)
-                    if let s = snapshot.summary {
-                        Text("Exercises completed: \(s.completed) of \(s.total)")
-                        Text("Skipped: \(s.skipped)")
-                        Text("Total time: \(Int(s.elapsedMs / 60000)) min")
-                    }
-                    Button("Done") { core.newPlan() }.buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
-                }
-                .card()
-                WeekView(days: snapshot.week, trained: snapshot.trainedThisWeek)
-            }
-            .padding()
+            Button("Finish") { confirmFinish = true }
+                .buttonStyle(SecondaryButtonStyle(tint: Theme.caution))
+                .accessibilityIdentifier("btn-finish")
         }
     }
 }
