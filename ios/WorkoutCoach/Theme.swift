@@ -12,12 +12,47 @@ enum Theme {
     static let cautionSoft = Color(light: 0xFFF1F2, dark: 0x2B1A20)
     static let today = Color(light: 0x1D4ED8, dark: 0x93A5FB)
 
-    static var background: some View {
-        LinearGradient(colors: [Color(light: 0xEEF2FF, dark: 0x0B0B0F),
-                                Color(light: 0xECFEFF, dark: 0x0B0B0F),
-                                Color(light: 0xFFF1F2, dark: 0x0B0B0F)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-            .ignoresSafeArea()
+    static var background: some View { AnimatedBackground() }
+}
+
+/// The same moving gradient as the website (docs/styles.css, glow-loop): a
+/// 45-degree gradient whose light travels bottom-right, top-right,
+/// top-left, and back to bottom-right every 24 seconds, easing between
+/// corners. It holds still with Reduce Motion on, and stops redrawing
+/// while the app is in the background.
+struct AnimatedBackground: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    static let loopSeconds = 24.0
+    /// The light's path, one corner per third of the loop.
+    static let corners: [UnitPoint] = [.bottomTrailing, .topTrailing, .topLeading, .bottomTrailing]
+
+    private let colors = [Color(light: 0xEEF2FF, dark: 0x0B0B0F),
+                          Color(light: 0xE4DCFF, dark: 0x221A42),
+                          Color(light: 0xECFEFF, dark: 0x0B0B0F),
+                          Color(light: 0xFFF1F2, dark: 0x121C38),
+                          Color(light: 0xEEF2FF, dark: 0x0B0B0F)]
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || scenePhase != .active)) { context in
+            let light = reduceMotion ? Self.corners[0] : Self.point(at: context.date.timeIntervalSinceReferenceDate)
+            LinearGradient(colors: colors,
+                           startPoint: UnitPoint(x: 1 - light.x, y: 1 - light.y),
+                           endPoint: light)
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    /// Where the light is `seconds` into the loop.
+    static func point(at seconds: Double) -> UnitPoint {
+        let phase = seconds.truncatingRemainder(dividingBy: loopSeconds) / loopSeconds * 3
+        let leg = min(Int(phase), 2)
+        let t = phase - Double(leg)
+        let eased = t * t * (3 - 2 * t)
+        let a = corners[leg], b = corners[leg + 1]
+        return UnitPoint(x: a.x + (b.x - a.x) * eased, y: a.y + (b.y - a.y) * eased)
     }
 }
 
