@@ -10,7 +10,7 @@ struct StartView: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 16) {
-                    Text("Adaptive Workout Coach")
+                    Text("Bell Tolls")
                         .font(.largeTitle.bold())
                         .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)

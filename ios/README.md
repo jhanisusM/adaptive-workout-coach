@@ -1,4 +1,4 @@
-# Workout Coach for iPhone
+# Bell Tolls for iPhone
 
 A native SwiftUI app. Its workout rules are not copied into Swift: at build
 time the "Copy shared web code" phase puts `docs/program.js` and

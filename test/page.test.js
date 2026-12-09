@@ -164,6 +164,18 @@ test('finishing with no cycles ends without marking the day', () => {
   p.close();
 });
 
+test('the app is called Bell Tolls, with a favicon and a home-screen icon that exist', () => {
+  const doc = new JSDOM(HTML).window.document;
+  assert.strictEqual(doc.title, 'Bell Tolls');
+  assert.strictEqual(doc.querySelector('h1').textContent, 'Bell Tolls');
+  assert.doesNotMatch(HTML, /Adaptive Workout Coach/);
+  ['link[rel="icon"]', 'link[rel="apple-touch-icon"]'].forEach(sel => {
+    const href = doc.querySelector(sel).getAttribute('href');
+    assert.ok(fs.existsSync(path.join(DOCS, href)), href);
+  });
+  assert.match(fs.readFileSync(path.join(DOCS, 'favicon.svg'), 'utf8'), /<title>Bell Tolls<\/title>/);
+});
+
 test('every script on the page exists, and the old guided-session files are gone', () => {
   assert.deepStrictEqual(SCRIPTS, ['program.js', 'app.js']);
   SCRIPTS.forEach(src => assert.ok(fs.existsSync(path.join(DOCS, src)), src));

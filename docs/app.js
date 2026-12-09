@@ -1,5 +1,5 @@
 'use strict';
-/* Adaptive Workout Coach: today's kettlebell moves, a running clock, and a
+/* Bell Tolls: today's kettlebell moves, a running clock, and a
  * cycle counter.
  *
  * Everything is kept in one save under awc-demo-v1: the trained-days
