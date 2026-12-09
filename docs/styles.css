@@ -7,6 +7,7 @@
   --line: #ddd6fe;
   --green: #6d28d9;
   --green-soft: #ede9fe;
+  --on-accent: #fff;
   --blue: #1d4ed8;
   --blue-soft: #dbeafe;
   --red: #be123c;
@@ -25,6 +26,8 @@
     --line: #2b2b35;
     --green: #a78bfa;
     --green-soft: #23202e;
+    /* Dark text on the light violet: white is too faint to read. */
+    --on-accent: #0b0b0f;
     --blue: #93a5fb;
     --blue-soft: #1b1f2b;
     --red: #fb7185;
@@ -92,7 +95,7 @@ body[data-session="idle"] h1 { text-align: center; }
 .muted { color: var(--muted); }
 .small { font-size: .85rem; }
 
-.btn { min-height: 48px; border: 0; border-radius: 12px; padding: 0 18px; font-weight: 700; cursor: pointer; background: var(--green); color: #fff; }
+.btn { min-height: 48px; border: 0; border-radius: 12px; padding: 0 18px; font-weight: 700; cursor: pointer; background: var(--green); color: var(--on-accent); }
 .btn.secondary { background: var(--green-soft); color: var(--ink); }
 .btn.danger { background: var(--red-soft); color: var(--red); }
 .btn.primary { display: block; width: 100%; min-height: 72px; font-size: 1.5rem; border-radius: 16px; }
