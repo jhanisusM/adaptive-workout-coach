@@ -38,9 +38,43 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; color: var(--ink); min-height: 100vh; background: linear-gradient(135deg, #eef2ff 0%, #ecfeff 48%, #fff1f2 100%) fixed; background-color: var(--bg); }
+body { margin: 0; color: var(--ink); min-height: 100vh; background-color: var(--bg); }
+
+/* ---- Animated background ----
+ * A 45-degree gradient three times the screen size. Moving its position
+ * slides the light across: bottom-right, top-right, top-left, and back to
+ * bottom-right. The loop starts and ends on the same frame, so it never
+ * jumps. It sits on a fixed layer behind the page, so scrolling never
+ * repaints it. */
+:root {
+  --glow-1: #eef2ff;
+  --glow-2: #e4dcff;
+  --glow-3: #ecfeff;
+  --glow-4: #fff1f2;
+}
 @media (prefers-color-scheme: dark) {
-  body { background: var(--bg); }
+  :root {
+    --glow-1: #0b0b0f;
+    --glow-2: #221a42;
+    --glow-3: #0b0b0f;
+    --glow-4: #121c38;
+  }
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(45deg, var(--glow-1) 0%, var(--glow-2) 25%, var(--glow-3) 50%, var(--glow-4) 75%, var(--glow-1) 100%);
+  background-size: 300% 300%;
+  background-position: 100% 100%;
+  animation: glow-loop 24s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes glow-loop {
+  0%, 100% { background-position: 100% 100%; } /* bottom-right */
+  33% { background-position: 100% 0%; }        /* top-right */
+  66% { background-position: 0% 0%; }          /* top-left */
 }
 button { font: inherit; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
@@ -49,6 +83,9 @@ p { margin: 0; }
 
 .page { width: min(640px, calc(100% - 32px)); margin: 0 auto; padding: 20px 0 96px; }
 h1 { font-size: clamp(1.8rem, 8vw, 2.6rem); letter-spacing: -.02em; margin: 8px 0 16px; line-height: 1.05; }
+/* The start screen sits in the middle of the screen, centered both ways. */
+body[data-session="idle"] .page { min-height: calc(100svh - 64px); display: flex; flex-direction: column; justify-content: center; }
+body[data-session="idle"] h1 { text-align: center; }
 .app-notice { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--blue-soft); font-size: .92rem; }
 .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow); }
 .card h2 { margin: 0 0 6px; font-size: 1.25rem; }

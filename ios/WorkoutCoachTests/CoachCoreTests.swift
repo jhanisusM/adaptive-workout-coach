@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import WorkoutCoach
 
@@ -90,5 +91,19 @@ final class CoachCoreTests: XCTestCase {
         XCTAssertEqual(again.snapshot?.cycles, 1)
         XCTAssertEqual(again.snapshot?.moves, moves)
         XCTAssertEqual(again.snapshot?.startedAt, first.snapshot?.startedAt)
+    }
+
+    func testTheBackgroundLightLoopsThroughTheCorners() {
+        let third = AnimatedBackground.loopSeconds / 3
+        let expected: [(Double, UnitPoint)] = [(0, .bottomTrailing), (third, .topTrailing), (third * 2, .topLeading),
+                                              (AnimatedBackground.loopSeconds, .bottomTrailing)]
+        for (seconds, corner) in expected {
+            let p = AnimatedBackground.point(at: seconds)
+            XCTAssertEqual(p.x, corner.x, accuracy: 0.001, "x at \(seconds)s")
+            XCTAssertEqual(p.y, corner.y, accuracy: 0.001, "y at \(seconds)s")
+        }
+        let halfway = AnimatedBackground.point(at: third / 2)
+        XCTAssertEqual(halfway.x, 1, accuracy: 0.001)
+        XCTAssertEqual(halfway.y, 0.5, accuracy: 0.001, "eases from bottom-right up to top-right")
     }
 }

@@ -1,44 +1,51 @@
 import SwiftUI
 
-/// Just Start and the week. Today's moves show once the workout starts.
+/// Just Start and the week, centered on the screen. Today's moves show
+/// once the workout starts.
 struct StartView: View {
     @Environment(CoachCore.self) private var core
     let snapshot: Snapshot
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Adaptive Workout Coach")
-                    .font(.largeTitle.bold())
-                    .foregroundStyle(Theme.ink)
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 16) {
+                    Text("Adaptive Workout Coach")
+                        .font(.largeTitle.bold())
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
 
-                if let notice = snapshot.notice {
-                    Text(notice)
-                        .font(.footnote)
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.cautionSoft, in: RoundedRectangle(cornerRadius: 12))
-                }
-
-                VStack(spacing: 10) {
-                    Button("Start") { core.start() }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .accessibilityIdentifier("btn-start")
-                    if let last = snapshot.last {
-                        Text("Last workout: \(last.cycles) \(last.cycles == 1 ? "cycle" : "cycles") in \(last.minutes) min")
-                            .font(.footnote).foregroundStyle(Theme.muted)
-                            .accessibilityIdentifier("last-workout")
+                    if let notice = snapshot.notice {
+                        Text(notice)
+                            .font(.footnote)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Theme.cautionSoft, in: RoundedRectangle(cornerRadius: 12))
                     }
+
+                    VStack(spacing: 10) {
+                        Button("Start") { core.start() }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .accessibilityIdentifier("btn-start")
+                        if let last = snapshot.last {
+                            Text("Last workout: \(last.cycles) \(last.cycles == 1 ? "cycle" : "cycles") in \(last.minutes) min")
+                                .font(.footnote).foregroundStyle(Theme.muted)
+                                .accessibilityIdentifier("last-workout")
+                        }
+                    }
+                    .card()
+
+                    WeekView(days: snapshot.week, trained: snapshot.trainedThisWeek)
+
+                    Text("Not medical advice. Stop for sharp pain.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.muted)
                 }
-                .card()
-
-                WeekView(days: snapshot.week, trained: snapshot.trainedThisWeek)
-
-                Text("Not medical advice. Stop for sharp pain.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.muted)
+                .frame(maxWidth: 640)
+                .padding()
+                // Centered both ways; still scrolls when the screen is short.
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
-            .padding()
         }
     }
 }
