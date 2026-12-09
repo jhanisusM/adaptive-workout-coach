@@ -2,11 +2,11 @@
 
 [Open the app](https://jhanisusM.github.io/adaptive-workout-coach/)
 
-**A guided strength workout with a kettlebell, dumbbells, and resistance
-bands, one move at a time.** Pick what you want to work on, press Start, and follow along:
-the app shows each move, counts down timed ones, runs the rests, and moves
-on by itself. Pure HTML, CSS, and JavaScript. No build step, no server, no
-accounts, no tracking.
+**Five random kettlebell moves a day, a running clock, and a cycle
+counter.** Press Start, do the moves back to back, tap +1 Cycle after each
+round, and watch the minutes. Pure HTML, CSS, and JavaScript, plus an iPhone
+app that runs the same code. No build step, no server, no accounts, no
+tracking.
 
 ## Disclaimer
 
@@ -35,60 +35,36 @@ If something is wrong, stop and contact your clinician before you train again.
 
 ## The program
 
-Pick what you want to work on before you press Start: **Kettlebell** (the
-default), **Mix** (the 35-minute session, `SESSION_MINUTES` in
-`docs/program.js`), **Upper body**, **Lower body**, **Arms**, or **Knee
-recovery**. A single-focus session can run shorter, about 20 to 30
-minutes, and the start screen shows the honest estimate. Moves come from
-Ask AI's program synthesis and the 51 in the exercise list, plus 11
-kettlebell moves, each with a checked YouTube demo.
+One kettlebell. Each day the app draws **5 random moves** from a list of
+16 kettlebell moves (deadlift, swing, clean, goblet squat to a box, press,
+floor press, windmill, bent-over row, one-arm row, renegade row, halo,
+around the world, suitcase carry, curl, overhead triceps extension, and
+pullover). One **cycle** is all 5 moves, back to back. The plan is
+**4 cycles in about 30 minutes**.
 
-- **Warm-up, about 5 minutes:** a pulse raiser, a hip hinge, a shoulder
-  move, a glute move, and a squat pattern.
-- **Kettlebell main (the default):** one bell. Every session has the
-  two-hand swing, the goblet squat, the halo, and a row, plus a press, and
-  covers all five patterns: hinge (deadlift, swing), squat (goblet squat,
-  goblet reverse lunge), push (single-arm press, floor press), pull
-  (bent-over row, one-arm row), and core (halo, around the world,
-  suitcase carry). 2 sets each, 45 seconds of rest after hinge and squat
-  sets, 30 after the rest. About 25 to 30 minutes in all.
-- **Mix main, about 25 minutes:** 8 moves, 2 per focus area, in this
-  order: lower body, upper body, knee recovery, arms. Lower-body moves
-  are 3 straight sets (2 when the session would run past 36 minutes), the
-  others 2. Every Mix session uses both dumbbells and bands.
-- **Single-focus main:** only that group's moves, covering both patterns
-  in the group, with 2 or 3 sets so the whole session lands around 20 to
-  30 minutes.
-- **Rest:** 45 seconds after lower-body sets and 30 seconds after the
-  rest.
-- **Knee group:** no jumping, no running, no deep or loaded knee bends,
-  and no dumbbells. Wall sits stay shallow. Every knee screen says "Stop
-  if you feel sharp pain."
-- **Cool-down, about 5 minutes:** an easy walk and four stretches.
+- The draw is seeded by the date, so it stays the same all day. Shuffle
+  draws a new set, until the first cycle is counted.
+- Each move shows its reps per cycle and a short cue. Tap a move to open
+  its demo, a short YouTube clip (most under 30 seconds), one at a time.
+- The goblet squat goes to a box or bench so the knee bends only as far as
+  is comfortable. There are no jumps or lunges.
 
-Doses are starting points from the synthesis, not a personal prescription.
+These are starting points, not a personal prescription.
 
-## How a session runs
+## How a workout runs
 
-- The start screen has a "What do you want to work on?" menu, then the
-  length, the number of exercises, and the warm-up / main / cool-down
-  breakdown. The move list stays folded. The last focus is remembered.
-- Rep moves wait for **Done**. Timed moves count down and move on at zero;
-  Done ends them early. Rests start by themselves and show what is up next,
-  with **Skip rest**.
-- **Pause / Resume**, **Skip exercise**, and **End** (with a confirm) are
-  always on screen. The main button is large and above the fold on phones.
-- Reloading the page resumes the same move and time. Finishing shows
-  "Workout complete" with exercises done and total time, and marks the day
-  and the focus that was done on the weekly calendar.
-- One demo video at a time, never autoplaying, from YouTube's
-  privacy-enhanced domain. Every set of a move keeps its demo, and the
-  player does not reload between sets.
-- The screen stays awake during a session where the browser supports it.
-
-Saves from the earlier phase, workout-type, and first guided versions load
-quietly: the trained days are kept, the focus starts on Kettlebell, and
-the phase, type, checklist, and check-in data are dropped.
+- The start screen has only **Start** and this week's calendar.
+- After Start: a big **clock** that keeps running, the **cycle count**,
+  and a large **+1 Cycle** button. Below are today's 5 moves.
+- **Pause / Resume**, **Undo cycle**, **Shuffle moves** (before the first
+  cycle), and **Finish** (with a confirm).
+- The clock is worked out from timestamps, so it keeps counting while the
+  page or the iPhone app is closed. Reloading brings back the same clock,
+  cycles, and moves.
+- Finishing with at least one cycle marks the day on the calendar and shows
+  "Last workout: N cycles in M min" on the start screen. Finishing with no
+  cycles saves nothing.
+- The screen stays awake during a workout in the iPhone app.
 
 ## Run it
 
@@ -110,33 +86,25 @@ then open http://localhost:8000.
 npm ci && npm test
 ```
 
-That runs `node --test` on `test/`: the shared session engine, the session
-builder, the store migration, and a jsdom page test that clicks through a
-whole session. jsdom is a dev dependency. Nothing from `node_modules` is
-copied into `docs/`. GitHub Actions runs the same on pull requests
-(`.github/workflows/test.yml`).
-
-`docs/session-engine.js`, `docs/session-screens.js`, `docs/session.css`, and
-`test/session-engine.test.js` are shared with the kids workout app and must
-stay identical; `test/shared-files.test.js` checks them against
-`shared-files.sha256`.
+That runs `node --test` on `test/`: the move list and the daily draw, the
+save and the workout state (cycles, clock, pause, finish), and a jsdom page
+test that clicks through a whole workout. jsdom is a dev dependency.
+Nothing from `node_modules` is copied into `docs/`. GitHub Actions runs the
+same on pull requests (`.github/workflows/test.yml`). The iPhone app has its
+own XCTest suite (see `ios/README.md`).
 
 ## Project structure
 
 ```
 adaptive-workout-coach/
-├── docs/
+├── docs/                   # The website (GitHub Pages)
 │   ├── index.html          # Page shell, CSP
-│   ├── session-engine.js   # Guided session state machine (shared)
-│   ├── session-screens.js  # Start, exercise, rest, finish screens (shared)
-│   ├── session.css         # Layout and session styles (shared)
-│   ├── program.js          # The moves (51 + 11 kettlebell) and the session builder
-│   ├── app.js              # Calendar store, old-save migration, page wiring
-│   ├── styles.css          # Colors, light/dark aware
-│   └── specs/guided-session.md
+│   ├── program.js          # The 16 moves, demo links, and the daily draw
+│   ├── app.js              # Save, cycles, clock, calendar, and the page
+│   └── styles.css          # Colors and layout, light/dark aware
+├── ios/                    # SwiftUI app; runs program.js and app.js
 ├── test/                   # node:test suites and fixtures (not served)
-├── shared-files.sha256     # Hashes of the files shared with the kids app
-├── FEATURES.md             # Feature list, status, and web test reference
+├── FEATURES.md             # Feature list and web test reference
 ├── llms.txt                # Plain-language summary for AI crawlers/bots
 └── README.md
 ```
@@ -144,17 +112,16 @@ adaptive-workout-coach/
 ## Safety note
 
 This is a workout companion, not medical advice. Train within a comfortable
-range. Sharp pain is a stop sign: skip the move. Bands: check for nicks and
-anchor them on something stable. Dumbbells: clear the floor and control the
-lowering. If you train around an
+range. Sharp pain is a stop sign: skip the move. Kettlebell: keep a firm
+grip and clear the space around you before swings. If you train around an
 injury or medical condition, follow your clinician's guidance; the app
 supplements it, never replaces it.
 
 ## Privacy
 
 No accounts, no analytics, no tracking, no personal data. Everything stays in
-your browser: trained days under `awc-demo-v1`, and an active session under
-`awc-guided-session-v1` until it ends. If the browser refuses to save, the
+your browser: trained days, today's shuffle, and a workout in progress, all under
+`awc-demo-v1`. If the browser refuses to save, the
 page says so and the workout still runs. If a save cannot be read, the previous text is copied to a
 `awc-demo-v1.bak-<timestamp>` key in this browser and the page says so. Only
 the latest few backups are kept.

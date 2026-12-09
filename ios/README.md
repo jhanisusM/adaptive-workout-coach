@@ -1,11 +1,15 @@
 # Workout Coach for iPhone
 
 A native SwiftUI app. Its workout rules are not copied into Swift: at build
-time the "Copy shared web code" phase puts `docs/session-engine.js`,
-`docs/program.js`, and `docs/app.js` into the app, and `CoachCore` runs
-them in JavaScriptCore. A new move, video, or rule in `docs/` reaches the
-site and the app together. `bridge.js` is the thin glue; `url-shim.js`
-adds the `URL` class JavaScriptCore lacks.
+time the "Copy shared web code" phase puts `docs/program.js` and
+`docs/app.js` into the app, and `CoachCore` runs them in JavaScriptCore. A
+new move, demo video, or rule in `docs/` reaches the site and the app
+together. `bridge.js` is the thin glue.
+
+The start screen is just Start and this week. A workout shows a clock that
+keeps running (worked out from the saved start time, so it counts while the
+app is closed), the cycle count, a +1 Cycle button, and today's 5 moves,
+each with a short demo.
 
 Progress is kept on the phone in UserDefaults, in the same format the
 site uses. No accounts, no tracking.

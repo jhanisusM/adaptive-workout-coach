@@ -1,88 +1,30 @@
 # Adaptive Workout Coach
 
-Adaptive Workout Coach is a lightweight guided workout app: pure HTML, CSS,
+Adaptive Workout Coach is a small kettlebell workout app: pure HTML, CSS,
 and JavaScript, no build step, no server, no accounts. It runs as a static
-site (GitHub Pages serves the docs/ folder). Open the URL, press Start once,
-and follow a strength session one move at a time with a kettlebell,
-dumbbells, resistance bands, and bodyweight. A focus menu on the start
-screen offers Kettlebell (the default), Mix (the 35-minute session of upper body, lower body, arms, and knee
-recovery) plus shorter single-focus sessions of about 20 to 30 minutes.
+site (GitHub Pages serves the docs/ folder), and an iPhone app in ios/ runs
+the same JavaScript.
 
-## The program
+## What it does
 
-The program is built from Ask AI's synthesis and a list of 51 moves, each
-with one verified YouTube demo URL. Mix uses SESSION_MINUTES = 35. A
-single-focus session uses only that group's main moves.
+- Each day it draws 5 random moves from 16 kettlebell moves. The draw is
+  seeded by the date, so it is the same all day; Shuffle draws again until
+  the first cycle is counted.
+- One cycle is all 5 moves back to back. The plan is 4 cycles in about 30
+  minutes.
+- The start screen is just Start and this week's calendar.
+- After Start: a big running clock, the cycle count, a +1 Cycle button,
+  and today's moves. Each move opens a short YouTube demo from the
+  privacy-enhanced domain, one at a time, never autoplaying.
+- Pause, Undo cycle, and Finish (with a confirm). Finishing with at least
+  one cycle marks the day.
 
-- Warm-up, about 5 minutes: pulse raiser, hip hinge, shoulder, glute, and
-  squat pattern, with 10 seconds between.
-- Kettlebell main (default): one bell, all five patterns (hinge, squat,
-  push, pull, core). Always the swing, goblet squat, halo, and a row.
-  2 sets each, about 25 to 30 minutes for the whole session.
-- Mix main, about 25 minutes: 8 moves, 2 per focus area in this order:
-  lower body, upper body, knee recovery, arms. Lower-body moves are 3
-  straight sets (2 if the session would pass 36 minutes), the others 2.
-  Rest is 45 seconds after lower-body sets and 30 seconds after the others.
-  Every Mix session uses dumbbells and bands.
-- Single-focus main: only that group, both patterns, 2 or 3 sets, about
-  20 to 30 minutes for the whole session.
-- Knee group: no jumping, no running, no deep or loaded knee bends, no
-  dumbbells. Every knee screen says "Stop if you feel sharp pain."
-- Cool-down, about 5 minutes: easy walk and four stretches.
+## Data
 
-It is a workout companion, not a personal prescription and not medical
-advice. It is provided as-is with no warranty. Use it at your own risk and
-consult a clinician before starting.
-
-## What the app does
-
-- Guided session screens: start (length, count, phase breakdown, Start),
-  exercise (name, dose, demo, phase, "Exercise N of M", progress bar),
-  rest (countdown, Up next, Skip rest), and finish (Workout complete,
-  exercises done, total time).
-- Rep moves wait for Done. Timed moves count down and advance by
-  themselves; Done ends them early. Pause/Resume, Skip exercise, and End
-  with a confirm.
-- One state object in localStorage (awc-guided-session-v1) so a reload
-  resumes the same move and time. Cleared on finish or End.
-- One demo video at a time from youtube-nocookie.com, never autoplay,
-  sandboxed, rel=0. Every set keeps its demo. URLs are never invented.
-- Screen Wake Lock where supported, polite live announcements, reduced
-  motion respected, mobile first.
-- A Sun-Sat calendar of trained days under awc-demo-v1 (schema version 6),
-  including the last focus and a log of which focus was done. Older
-  phase-era, workout-type-era, and guided v4 saves load quietly and keep
-  their trained days and start on Kettlebell.
-- No accounts, no analytics, no tracking, no personal data.
-
-## Project layout
-
-- docs/index.html: page shell and focus select. A Content-Security-Policy meta tag limits the
-  page to its own files (img-src 'self', connect-src 'none') and allows demo
-  frames from https://www.youtube-nocookie.com only.
-- docs/session-engine.js, docs/session-screens.js, docs/session.css: the
-  guided session, shared byte-for-byte with the kids workout app.
-- docs/program.js: the 51 moves, 11 kettlebell moves, and the focus-aware session builder.
-- docs/app.js: calendar store, last focus, focus log, migration, page wiring.
-- docs/styles.css: colors, light/dark aware.
-- docs/specs/guided-session.md: the session spec. docs/specs/pick-focus.md:
-  the focus picker spec.
-- test/: node:test suites. Run with npm test. Not served from docs/.
-- README.md, FEATURES.md, llms.txt.
-
-## How to run it
-
-Live: https://jhanisusM.github.io/adaptive-workout-coach/ (GitHub Pages,
-deploys from docs/ on every push to main).
-
-Locally: serve the docs/ folder with any static file server, e.g.
-`cd docs && python3 -m http.server 8000`, then open http://localhost:8000.
-
-Tests: `npm ci && npm test` from the repository root.
+Everything stays on the device: localStorage key awc-demo-v1 on the web,
+UserDefaults in the iPhone app. No analytics, no tracking.
 
 ## Safety
 
-This is a workout companion, not medical advice. Sharp pain is a stop sign.
-A fixed footer line reads "Personal research project. Not medical advice; use
-at your own risk." That line links to the README Disclaimer on GitHub. The
-source is public on GitHub. All rights reserved.
+General fitness information, not medical advice. Train within a
+comfortable range and stop for sharp pain.

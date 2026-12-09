@@ -1,63 +1,118 @@
 'use strict';
-/* Calendar store: old saves load quietly and finished sessions log days. */
+/* The save, the cycle counter, the clock, and the calendar. */
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const App = require(path.join(__dirname, '..', 'docs', 'app.js'));
+const AP = require(path.join(__dirname, '..', 'docs', 'program.js'));
 const OLD = require(path.join(__dirname, 'fixtures', 'old-saves.json'));
 
-test('phase-era, type-era, and v1 saves keep their trained days, start on Kettlebell, and drop the rest quietly', () => {
+const T0 = new Date(2026, 11, 8, 18, 0).getTime();
+const MIN = 60000;
+
+test('older saves keep their trained days and drop everything else quietly', () => {
   Object.keys(OLD).forEach(name => {
     const r = App.loadStoreFromRaw(JSON.stringify(OLD[name]));
     assert.strictEqual(r.notice, null, name);
-    assert.deepStrictEqual(r.state, { version: App.STORE_VERSION, lastFocus: 'Kettlebell', completions: OLD[name].completions, focusLog: {} }, name);
-    assert.strictEqual(r.changed, true);
+    assert.deepStrictEqual(r.state, { version: 8, completions: OLD[name].completions, focusLog: {}, shuffle: null, run: null, last: null }, name);
   });
+  const v7 = App.loadStoreFromRaw(JSON.stringify({ version: 7, lastFocus: 'Complex', completions: { '2026-11-10': true }, focusLog: { '2026-11-10': ['Arms', 'Kettlebell'], '2026-11-12': ['mix'] } }));
+  assert.strictEqual(v7.notice, null);
+  assert.deepStrictEqual(v7.state.focusLog, { '2026-11-10': ['Arms', 'Kettlebell'], '2026-11-12': ['mix'] }, 'old marks are kept');
+  assert.strictEqual(v7.state.run, null);
 });
 
-test('a current save round-trips unchanged', () => {
-  const first = App.loadStoreFromRaw(JSON.stringify(OLD['adaptive-79f06e7'])).state;
-  const again = App.loadStoreFromRaw(JSON.stringify(first));
-  assert.deepStrictEqual(again, { state: first, changed: false, notice: null });
-  assert.strictEqual(first.lastFocus, 'Kettlebell');
-  assert.deepStrictEqual(first.focusLog, {});
+test('a current save round-trips unchanged, including a workout in progress', () => {
+  const s = App.defaultStore();
+  App.Workout.shuffle(s, T0);
+  App.Workout.start(s, T0);
+  App.Workout.addCycle(s);
+  const again = App.loadStoreFromRaw(JSON.stringify(s));
+  assert.deepStrictEqual(again, { state: s, changed: false, notice: null });
 });
 
-test('a v6 save keeps its last focus; older saves move to Kettlebell once; unknown values become Kettlebell with no notice', () => {
-  const kept = App.loadStoreFromRaw(JSON.stringify({ version: 6, lastFocus: 'Arms', completions: { '2026-11-10': true }, focusLog: { '2026-11-10': ['Arms', 'Kettlebell'] } }));
-  assert.strictEqual(kept.notice, null);
-  assert.strictEqual(kept.state.lastFocus, 'Arms');
-  assert.strictEqual(kept.changed, false);
-  assert.deepStrictEqual(kept.state.focusLog, { '2026-11-10': ['Arms', 'Kettlebell'] });
-  const v5 = App.loadStoreFromRaw(JSON.stringify({ version: 5, lastFocus: 'Arms', completions: { '2026-11-10': true }, focusLog: { '2026-11-10': ['Arms'] } }));
-  assert.strictEqual(v5.notice, null);
-  assert.strictEqual(v5.state.lastFocus, 'Kettlebell');
-  assert.deepStrictEqual(v5.state.focusLog, { '2026-11-10': ['Arms'] }, 'history is kept');
-  const missing = App.loadStoreFromRaw(JSON.stringify({ version: 4, completions: { '2026-11-10': true } }));
-  assert.strictEqual(missing.notice, null);
-  assert.strictEqual(missing.state.lastFocus, 'Kettlebell');
-  const unknown = App.loadStoreFromRaw(JSON.stringify({ version: 6, lastFocus: 'cardio', completions: {}, focusLog: {} }));
-  assert.strictEqual(unknown.notice, null);
-  assert.strictEqual(unknown.state.lastFocus, 'Kettlebell');
-});
-
-test('broken JSON or a non-object resets with the reset notice; bad days give the soft notice', () => {
+test('broken JSON resets with the reset notice; bad days give the soft notice; a bad run is dropped', () => {
   ['{nope', '[]', '7', 'null'].forEach(raw => assert.strictEqual(App.loadStoreFromRaw(raw).notice, App.NOTICE_CORRUPT, raw));
   const r = App.loadStoreFromRaw(JSON.stringify({ version: 3, completions: { '2026-11-03': true, 'nope': true } }));
   assert.strictEqual(r.notice, App.NOTICE_PARTIAL);
   assert.deepStrictEqual(r.state.completions, { '2026-11-03': true });
+  const badRun = App.loadStoreFromRaw(JSON.stringify({ version: 8, completions: {}, focusLog: {}, run: { day: '2026-12-08', moves: ['nope'], startedAt: 5, cycles: 1 } }));
+  assert.strictEqual(badRun.state.run, null);
   assert.deepStrictEqual(App.loadStoreFromRaw(null), { state: App.defaultStore(), changed: false, notice: null });
 });
 
-test('a finished session logs the day once; a session with nothing done is not logged', () => {
+test('today\'s moves come from the date; shuffle draws again and is kept for the day', () => {
   const s = App.defaultStore();
-  assert.deepStrictEqual(App.logFinished(s, { completed: 0 }, new Date(2026, 10, 10), 'Upper'), { logged: false });
+  const first = App.todayMoves(s, T0);
+  assert.deepStrictEqual(first, AP.dailyMoves('2026-12-08', 0));
+  assert.deepStrictEqual(App.todayMoves(s, T0 + 3 * 3600000), first, 'same all day');
+  assert.ok(App.Workout.shuffle(s, T0));
+  const second = App.todayMoves(s, T0);
+  assert.notDeepStrictEqual(second, first);
+  assert.deepStrictEqual(s.shuffle, { day: '2026-12-08', n: 1 });
+  assert.deepStrictEqual(App.todayMoves(s, T0 + 24 * 3600000), AP.dailyMoves('2026-12-09', 0), 'a new day starts fresh');
+});
+
+test('the clock runs from Start, keeps going while closed, and stops while paused', () => {
+  const s = App.defaultStore();
+  assert.ok(App.Workout.start(s, T0));
+  assert.strictEqual(App.Workout.start(s, T0 + 1), false, 'one workout at a time');
+  assert.strictEqual(App.elapsedMs(s.run, T0 + 12 * MIN), 12 * MIN);
+  /* A reload (or reopening the app) later still shows the full time. */
+  const reloaded = App.loadStoreFromRaw(JSON.stringify(s)).state;
+  assert.strictEqual(App.view(reloaded, T0 + 20 * MIN).elapsedMs, 20 * MIN);
+  App.Workout.pause(s, T0 + 20 * MIN);
+  assert.strictEqual(App.view(s, T0 + 30 * MIN).status, 'paused');
+  assert.strictEqual(App.elapsedMs(s.run, T0 + 30 * MIN), 20 * MIN);
+  App.Workout.resume(s, T0 + 30 * MIN);
+  assert.strictEqual(App.elapsedMs(s.run, T0 + 35 * MIN), 25 * MIN);
+  assert.strictEqual(App.fmtClock(25 * MIN + 7000), '25:07');
+  assert.strictEqual(App.fmtClock(61 * MIN), '1:01:00');
+});
+
+test('cycles count up and down; shuffle is allowed only before the first cycle', () => {
+  const s = App.defaultStore();
+  App.Workout.start(s, T0);
+  const moves = s.run.moves.slice();
+  assert.ok(App.Workout.shuffle(s, T0 + 1000));
+  assert.notDeepStrictEqual(s.run.moves, moves);
+  App.Workout.addCycle(s);
+  App.Workout.addCycle(s);
+  assert.strictEqual(App.view(s, T0).cycles, 2);
+  assert.strictEqual(App.Workout.shuffle(s, T0), false);
+  assert.strictEqual(App.view(s, T0).canShuffle, false);
+  App.Workout.undoCycle(s);
+  assert.strictEqual(s.run.cycles, 1);
+  App.Workout.undoCycle(s);
+  assert.strictEqual(App.Workout.undoCycle(s), false, 'never below zero');
+  for (let i = 0; i < 6; i++) App.Workout.addCycle(s);
+  assert.strictEqual(s.run.cycles, 6, 'counting goes past the goal of 4');
+});
+
+test('finishing with cycles marks the day and keeps a summary; with none, nothing is logged', () => {
+  const s = App.defaultStore();
+  App.Workout.start(s, T0);
+  assert.deepStrictEqual(App.Workout.finish(s, T0 + 5 * MIN), { changed: true, logged: false });
   assert.deepStrictEqual(s.completions, {});
-  assert.deepStrictEqual(s.focusLog, {});
-  const first = App.logFinished(s, { completed: 3 }, new Date(2026, 10, 10, 7), 'Upper');
-  assert.strictEqual(first.already, false);
-  assert.strictEqual(first.focus, 'Upper');
-  assert.strictEqual(App.logFinished(s, { completed: 3 }, new Date(2026, 10, 10, 19), 'Arms').already, true);
-  assert.deepStrictEqual(s.completions, { '2026-11-10': true });
-  assert.deepStrictEqual(s.focusLog, { '2026-11-10': ['Upper', 'Arms'] });
+  App.Workout.start(s, T0 + 10 * MIN);
+  for (let i = 0; i < 4; i++) App.Workout.addCycle(s);
+  const done = App.Workout.finish(s, T0 + 41 * MIN);
+  assert.deepStrictEqual(done, { changed: true, logged: true, day: '2026-12-08', cycles: 4, minutes: 31 });
+  assert.deepStrictEqual(s.completions, { '2026-12-08': true });
+  assert.deepStrictEqual(s.focusLog, { '2026-12-08': ['Kettlebell'] });
+  assert.deepStrictEqual(s.last, { day: '2026-12-08', cycles: 4, minutes: 31 });
+  assert.strictEqual(s.run, null);
+  const v = App.view(s, T0 + 42 * MIN);
+  assert.strictEqual(v.status, 'idle');
+  assert.strictEqual(v.trainedThisWeek, 1);
+  assert.strictEqual(v.week.find(d => d.today).mark, 'Kettlebell');
+});
+
+test('a workout started before midnight is logged on the day it started', () => {
+  const s = App.defaultStore();
+  const late = new Date(2026, 11, 8, 23, 50).getTime();
+  App.Workout.start(s, late);
+  App.Workout.addCycle(s);
+  App.Workout.finish(s, late + 30 * MIN);
+  assert.deepStrictEqual(Object.keys(s.completions), ['2026-12-08']);
 });

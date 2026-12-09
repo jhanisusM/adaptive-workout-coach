@@ -8,11 +8,7 @@ struct ContentView: View {
         ZStack {
             Theme.background
             if let snapshot = core.snapshot {
-                switch snapshot.status {
-                case "idle": StartView(snapshot: snapshot)
-                case "finished": FinishView(snapshot: snapshot)
-                default: RunView(snapshot: snapshot)
-                }
+                if snapshot.isIdle { StartView(snapshot: snapshot) } else { RunView(snapshot: snapshot) }
             } else {
                 ContentUnavailableView("The workout could not load",
                                        systemImage: "exclamationmark.triangle",
@@ -21,7 +17,7 @@ struct ContentView: View {
         }
         .tint(Theme.accent)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { core.tick() }
+            if phase == .active { core.refresh() }
         }
         .onChange(of: core.snapshot?.isActive ?? false, initial: true) { _, active in
             UIApplication.shared.isIdleTimerDisabled = active

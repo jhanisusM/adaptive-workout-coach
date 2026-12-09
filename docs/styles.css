@@ -1,6 +1,4 @@
-/* Adaptive Workout Coach: color tokens and adult-only rules. Layout and
- * the guided session screens live in session.css (shared with the kids
- * app). */
+/* Adaptive Workout Coach: colors, layout, and the workout screen. */
 :root {
   --bg: #eef2ff;
   --paper: #ffffff;
@@ -13,8 +11,6 @@
   --blue-soft: #dbeafe;
   --red: #be123c;
   --red-soft: #fff1f2;
-  --amber: #b45309;
-  --amber-soft: #fef3c7;
   --radius: 18px;
   --shadow: 0 12px 32px rgba(76, 29, 149, .14), 0 2px 8px rgba(76, 29, 149, .08);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -33,31 +29,80 @@
     --blue-soft: #1b1f2b;
     --red: #fb7185;
     --red-soft: #2b1a20;
-    --amber: #fbbf24;
-    --amber-soft: #29200f;
     --shadow: 0 16px 50px rgba(0, 0, 0, .45), 0 2px 10px rgba(0, 0, 0, .35);
   }
   .btn { color: #0b0b0f; }
-  .btn.secondary, .btn.danger { color: var(--ink); }
+  .btn.secondary { color: var(--ink); }
   .btn.danger { color: var(--red); }
 }
-body { background: linear-gradient(135deg, #eef2ff 0%, #ecfeff 48%, #fff1f2 100%) fixed; background-color: var(--bg); }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--ink); min-height: 100vh; background: linear-gradient(135deg, #eef2ff 0%, #ecfeff 48%, #fff1f2 100%) fixed; background-color: var(--bg); }
 @media (prefers-color-scheme: dark) {
   body { background: var(--bg); }
 }
+button { font: inherit; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+a { color: var(--blue); }
+p { margin: 0; }
 
-/* ---- Adult: focus picker ---- */
-.focus-picker { margin: 0 0 14px; }
-.focus-picker .panel-label { display: block; margin: 0 0 6px; font-size: .85rem; font-weight: 650; }
-#focusSelect {
-  width: 100%;
-  min-height: 48px;
-  padding: 8px 12px;
-  border: 2px solid var(--line);
-  border-radius: 14px;
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: 1rem;
+.page { width: min(640px, calc(100% - 32px)); margin: 0 auto; padding: 20px 0 96px; }
+h1 { font-size: clamp(1.8rem, 8vw, 2.6rem); letter-spacing: -.02em; margin: 8px 0 16px; line-height: 1.05; }
+.app-notice { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--blue-soft); font-size: .92rem; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow); }
+.card h2 { margin: 0 0 6px; font-size: 1.25rem; }
+.muted { color: var(--muted); }
+.small { font-size: .85rem; }
+
+.btn { min-height: 48px; border: 0; border-radius: 12px; padding: 0 18px; font-weight: 700; cursor: pointer; background: var(--green); color: #fff; }
+.btn.secondary { background: var(--green-soft); color: var(--ink); }
+.btn.danger { background: var(--red-soft); color: var(--red); }
+.btn.primary { display: block; width: 100%; min-height: 72px; font-size: 1.5rem; border-radius: 16px; }
+.last { margin-top: 10px; text-align: center; }
+
+/* ---- Running workout: big clock and cycle count side by side ---- */
+.counters { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; margin-bottom: 16px; }
+.clock { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; font-size: clamp(3.2rem, 18vw, 5.5rem); font-weight: 800; line-height: 1; }
+.cycle-wrap { text-align: center; min-width: 96px; padding: 8px 12px; border-radius: 16px; background: var(--green-soft); }
+.cycle-count { font-size: clamp(3rem, 15vw, 4.5rem); font-weight: 900; line-height: 1; color: var(--green); font-variant-numeric: tabular-nums; }
+.counter-sub { margin-top: 4px; font-size: .9rem; font-weight: 700; }
+
+.moves { list-style: none; padding: 0; margin: 16px 0; counter-reset: move; }
+.move { border-top: 1px solid var(--line); }
+.move:last-child { border-bottom: 1px solid var(--line); }
+.move-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 2px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; counter-increment: move; }
+.move-head::before { content: counter(move); display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 99px; background: var(--green-soft); color: var(--green); font-weight: 800; font-size: .9rem; }
+.move-name { flex: 1; font-weight: 750; font-size: 1.08rem; }
+.move-reps { color: var(--muted); font-weight: 650; font-size: .92rem; }
+.move-play { color: var(--green); width: 1.2em; text-align: center; }
+.move-cue { margin: 0 0 10px 38px; line-height: 1.45; }
+/* Demos are Shorts, so the frame is portrait. */
+.video-frame { position: relative; width: min(100%, 300px); aspect-ratio: 9 / 16; margin: 0 auto 14px; background: #111; border-radius: 14px; overflow: hidden; }
+.video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+.run-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.run-controls .btn { flex: 1 1 auto; }
+.end-confirm { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--red-soft); }
+.end-confirm p { margin: 0 0 10px; font-weight: 700; }
+.end-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.end-actions .btn { flex: 1 1 auto; }
+
+.week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 10px 0 0; }
+.day { border: 1px solid var(--line); border-radius: 10px; padding: 8px 2px; text-align: center; background: var(--bg); }
+.day.done { background: var(--green-soft); border-color: var(--green); }
+.day.today { box-shadow: 0 0 0 2px var(--blue); }
+.day .dow { display: block; font-size: .66rem; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.day .dnum { display: block; font-size: 1.05rem; font-weight: 800; margin: 2px 0; }
+.day .dmark { display: block; font-size: .8rem; min-height: 1.1em; color: var(--green); font-weight: 800; }
+
+/* Fixed on wide screens; in the normal flow on phones so it never covers the controls. */
+.disclaimer-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--paper); border-top: 1px solid var(--line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); text-align: center; }
+.disclaimer-footer p { font-size: .85rem; line-height: 1.45; }
+@media (max-width: 860px) {
+  .page { padding-bottom: 16px; }
+  .disclaimer-footer { position: static; }
 }
-#focusSelect:focus { outline: 3px solid var(--green); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

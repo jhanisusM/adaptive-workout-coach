@@ -1,52 +1,44 @@
 import Foundation
 
-/// What the shared engine reports after every call (Bridge.snapshot() in
-/// bridge.js). Field names match the web code.
+/// What the shared code reports after every call (AdultApp.view() in
+/// docs/app.js, via Bridge.snapshot()). Field names match the web code.
 struct Snapshot: Decodable, Equatable {
     var status: String
-    var mode: String
-    var title: String
-    var index: Int
-    var total: Int
-    var doneCount: Int
-    var current: Slot?
-    var next: Slot?
-    var remainingMs: Double?
-    var elapsedMs: Double
-    var estimateMinutes: Int
-    var phaseCounts: [String: Int]
-    var moveList: [MoveGroup]
-    var notes: [String]
-    var summary: Summary?
-    var focus: String
-    var focusOptions: [FocusOption]
+    var moves: [Move]
+    var cycles: Int
+    var cycleGoal: Int
+    var targetMinutes: Int
+    var canShuffle: Bool
+    var startedAt: Double?
+    var pausedAt: Double?
+    var pausedMs: Double
+    var last: LastWorkout?
     var week: [Day]
+    var trainedThisWeek: Int
     var notice: String?
 
     var isIdle: Bool { status == "idle" }
-    var isFinished: Bool { status == "finished" }
     var isPaused: Bool { status == "paused" }
-    var isConfirmingEnd: Bool { status == "confirmEnd" }
-    var isActive: Bool { !isIdle && !isFinished }
-    var isRest: Bool { mode == "rest" }
-    var progress: Double { total > 0 ? Double(doneCount) / Double(total) : 0 }
-    var trainedThisWeek: Int { week.filter(\.done).count }
+    var isActive: Bool { !isIdle }
+
+    /// Workout time at `date`, worked out from the saved timestamps, so it
+    /// keeps counting while the app is closed and holds while paused.
+    func elapsedMs(at date: Date) -> Double {
+        guard let startedAt else { return 0 }
+        let end = pausedAt ?? date.timeIntervalSince1970 * 1000
+        return max(0, end - startedAt - pausedMs)
+    }
 }
 
-struct Slot: Decodable, Equatable {
+struct Move: Decodable, Equatable, Identifiable {
     var id: String
     var name: String
-    var phase: String
-    var dose: Dose
+    var reps: String
+    var cue: String
     var demoUrl: String
-    var focus: String
-    var equipment: [String]
-    var note: String
-    var caution: String
+    var kneeLoad: Bool
 
-    var isTimed: Bool { dose.kind == "time" }
-
-    /// The YouTube id of the demo, if any. The engine only passes
+    /// The YouTube id of the demo. The shared code only passes
     /// https://www.youtube.com/watch?v=<id> links.
     var videoID: String? {
         guard let items = URLComponents(string: demoUrl)?.queryItems,
@@ -56,28 +48,10 @@ struct Slot: Decodable, Equatable {
     }
 }
 
-struct Dose: Decodable, Equatable {
-    var kind: String
-    var label: String
-    var perSide: Bool?
-}
-
-struct MoveGroup: Decodable, Equatable, Identifiable {
-    var phase: String
-    var moves: [String]
-    var id: String { phase }
-}
-
-struct Summary: Decodable, Equatable {
-    var total: Int
-    var completed: Int
-    var skipped: Int
-    var elapsedMs: Double
-}
-
-struct FocusOption: Decodable, Equatable, Identifiable {
-    var id: String
-    var name: String
+struct LastWorkout: Decodable, Equatable {
+    var day: String
+    var cycles: Int
+    var minutes: Int
 }
 
 struct Day: Decodable, Equatable, Identifiable {
@@ -88,15 +62,4 @@ struct Day: Decodable, Equatable, Identifiable {
     var done: Bool
     var mark: String
     var id: String { key }
-}
-
-enum Phase {
-    static func label(_ phase: String) -> String {
-        switch phase {
-        case "warmup": return "Warm-up"
-        case "main": return "Main"
-        case "cooldown": return "Cool-down"
-        default: return phase
-        }
-    }
 }

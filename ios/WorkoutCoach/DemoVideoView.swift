@@ -1,8 +1,8 @@
 import SwiftUI
 import WebKit
 
-/// One YouTube demo from the privacy-enhanced domain, never autoplaying,
-/// played inline. The page is given the site's own address as its origin
+/// One short YouTube demo (portrait) from the privacy-enhanced domain,
+/// never autoplaying, played inline. The page is given the site's own address as its origin
 /// because YouTube refuses embeds that send no referrer.
 struct DemoVideoView: View {
     let videoID: String
@@ -11,7 +11,9 @@ struct DemoVideoView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             YouTubeEmbed(videoID: videoID)
-                .aspectRatio(16 / 9, contentMode: .fit)
+                .aspectRatio(9 / 16, contentMode: .fit)
+                .frame(maxWidth: 300)
+                .frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityLabel("Demo: \(title)")
             if let url = URL(string: "https://www.youtube.com/watch?v=\(videoID)") {

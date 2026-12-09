@@ -1,22 +1,25 @@
 'use strict';
-/* Adaptive Workout Coach: host page for the guided 35-minute session.
+/* Adaptive Workout Coach: today's kettlebell moves, a running clock, and a
+ * cycle counter.
  *
- * Keeps the trained-days calendar in localStorage under awc-demo-v1,
- * separate from the engine's in-progress session (awc-guided-session-v1).
- * Builds today's plan from AdultProgram and hands it to SessionScreens.
- * Load order: session-engine.js, session-screens.js, program.js, app.js. */
+ * Everything is kept in one save under awc-demo-v1: the trained-days
+ * calendar, today's shuffle count, and the workout in progress. The clock
+ * is worked out from timestamps, so it keeps running while the page or
+ * the iPhone app is closed. The iPhone app runs this same file (see
+ * ios/WorkoutCoach/bridge.js); only boot() is web-only.
+ * Load order: program.js, app.js. */
 (function (root) {
   const AP = root.AdultProgram || (typeof require === 'function' ? require('./program.js') : null);
 
   const LS_KEY = 'awc-demo-v1';
-  const SESSION_KEY = 'awc-guided-session-v1';
-  /* Version 6 added the Kettlebell focus and made it the default. */
-  const STORE_VERSION = 6;
+  /* Version 8: one random set of moves a day, counted in cycles. */
+  const STORE_VERSION = 8;
   const BACKUP_KEEP = 3;
+  const LOG_ID = 'Kettlebell';
   const NOTICE_CORRUPT = 'Saved data could not be read, so the calendar was reset to a fresh start.';
   const NOTICE_PARTIAL = 'Some saved days could not be read and were dropped. The rest of your calendar was kept.';
   const BACKUP_NOTICE = 'A backup of your previous save was stored in this browser.';
-  const NOTICE_SAVE_FAILED = 'This browser could not save your progress. Your workout still runs, but trained days may not be kept.';
+  const NOTICE_SAVE_FAILED = 'This browser could not save your progress. Your workout still runs, but it may not be kept.';
   const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   /* ---------- dates ---------- */
@@ -32,21 +35,18 @@
     if (typeof key !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
     return dayKey(parseDay(key)) === key;
   }
-  function weekStart(date) {
-    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    d.setDate(d.getDate() - d.getDay());
-    return d;
-  }
   function isPlainObject(value) {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
     const proto = Object.getPrototypeOf(value);
     return proto === Object.prototype || proto === null;
   }
+  const isTime = n => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+  const isCount = n => Number.isInteger(n) && n >= 0;
 
   /* ---------- store ---------- */
-  function defaultStore() { return { version: STORE_VERSION, lastFocus: AP.DEFAULT_FOCUS, completions: {}, focusLog: {} }; }
-
-  function sanitizeFocus(value) { return AP.normalizeFocus(value); }
+  function defaultStore() {
+    return { version: STORE_VERSION, completions: {}, focusLog: {}, shuffle: null, run: null, last: null };
+  }
 
   function sanitizeCompletions(raw, present) {
     if (!present) return { value: {}, repaired: false };
@@ -61,6 +61,7 @@
     return { value: out, repaired: repaired };
   }
 
+  /* Day marks from every version are kept (Kettlebell, Mix, Upper, ...). */
   function sanitizeFocusLog(raw, present) {
     if (!present) return { value: {}, repaired: false };
     if (!isPlainObject(raw)) return { value: {}, repaired: true };
@@ -69,29 +70,54 @@
     Object.keys(raw).forEach(key => {
       if (!isDayKey(key)) { repaired = true; return; }
       const list = Array.isArray(raw[key]) ? raw[key] : [raw[key]];
-      const kept = [];
-      list.forEach(item => {
-        if (AP.FOCUS_IDS.indexOf(item) !== -1) kept.push(item);
-        else repaired = true;
-      });
+      const kept = list.filter(item => typeof item === 'string' && /^[A-Za-z]{1,20}$/.test(item));
+      if (kept.length !== list.length) repaired = true;
       if (kept.length) out[key] = kept;
     });
     return { value: out, repaired: repaired };
   }
 
-  /* Loads any earlier save (phase era, workout-type era, guided v4, v5,
-   * or v6). Trained days carry over. A save from before v6 starts on the
-   * new default focus (Kettlebell) once; a v6 save keeps its last focus.
-   * A missing or unknown last focus becomes the default, with no notice. Phase, unlocked phase, phase sessions, workout type,
-   * checklist, checks, symptoms, workout days, and the old timer session
-   * are dropped quietly. Only malformed trained days or a broken focus
-   * log trigger the partial notice. */
+  function sanitizeShuffle(raw) {
+    return isPlainObject(raw) && isDayKey(raw.day) && isCount(raw.n) ? { day: raw.day, n: raw.n } : null;
+  }
+
+  /* A workout in progress. Anything malformed is dropped quietly. */
+  function sanitizeRun(raw) {
+    if (!isPlainObject(raw) || !isDayKey(raw.day) || !Array.isArray(raw.moves)) return null;
+    const moves = raw.moves.filter(id => AP.byId(id));
+    if (!moves.length || !isTime(raw.startedAt) || !isCount(raw.cycles)) return null;
+    return {
+      day: raw.day,
+      moves: moves,
+      startedAt: raw.startedAt,
+      cycles: raw.cycles,
+      pausedAt: isTime(raw.pausedAt) ? raw.pausedAt : null,
+      pausedMs: isTime(raw.pausedMs) ? raw.pausedMs : 0,
+    };
+  }
+
+  function sanitizeLast(raw) {
+    return isPlainObject(raw) && isCount(raw.cycles) && isCount(raw.minutes) && isDayKey(raw.day)
+      ? { day: raw.day, cycles: raw.cycles, minutes: raw.minutes } : null;
+  }
+
+  /* Loads any earlier save. Trained days and their marks carry over; the
+   * old focus picks, phases, and guided sessions are dropped quietly. Only
+   * malformed trained days or a broken day log give the partial notice. */
   function migrate(raw) {
     if (!isPlainObject(raw)) return { state: defaultStore(), changed: true, notice: NOTICE_CORRUPT };
-    const completions = sanitizeCompletions(raw.completions, Object.prototype.hasOwnProperty.call(raw, 'completions'));
-    const focusLog = sanitizeFocusLog(raw.focusLog, Object.prototype.hasOwnProperty.call(raw, 'focusLog'));
-    const lastFocus = raw.version === STORE_VERSION ? sanitizeFocus(raw.lastFocus) : AP.DEFAULT_FOCUS;
-    const state = { version: STORE_VERSION, lastFocus: lastFocus, completions: completions.value, focusLog: focusLog.value };
+    const has = key => Object.prototype.hasOwnProperty.call(raw, key);
+    const completions = sanitizeCompletions(raw.completions, has('completions'));
+    const focusLog = sanitizeFocusLog(raw.focusLog, has('focusLog'));
+    const current = raw.version === STORE_VERSION;
+    const state = {
+      version: STORE_VERSION,
+      completions: completions.value,
+      focusLog: focusLog.value,
+      shuffle: current ? sanitizeShuffle(raw.shuffle) : null,
+      run: current ? sanitizeRun(raw.run) : null,
+      last: current ? sanitizeLast(raw.last) : null,
+    };
     const repaired = completions.repaired || focusLog.repaired;
     return { state: state, changed: JSON.stringify(state) !== JSON.stringify(raw), notice: repaired ? NOTICE_PARTIAL : null };
   }
@@ -119,46 +145,133 @@
     backupKeys(storage).slice(BACKUP_KEEP).forEach(k => storage.removeItem(k));
   }
 
-  /* A finished session logs the day and the focus that was done. A
-   * session where every exercise was skipped is not logged. */
-  function logFinished(state, summary, today, focus) {
-    if (!summary || summary.completed < 1) return { logged: false };
-    const day = dayKey(today);
-    const already = !!state.completions[day];
-    state.completions[day] = true;
-    const done = sanitizeFocus(focus);
-    if (!state.focusLog[day]) state.focusLog[day] = [];
-    state.focusLog[day].push(done);
-    return { logged: true, already: already, day: day, focus: done };
+  /* ---------- the workout ---------- */
+  function shufflesFor(state, day) { return state.shuffle && state.shuffle.day === day ? state.shuffle.n : 0; }
+
+  /* Today's moves: the workout's own while one runs, else today's draw. */
+  function todayMoves(state, now) {
+    if (state.run) return state.run.moves.slice();
+    const day = dayKey(new Date(now));
+    return AP.dailyMoves(day, shufflesFor(state, day));
   }
 
-  /* Prefer the plan id (adult-Focus-...), then the unique main-slot focus
-   * label. Mix is the fallback. */
-  function focusFromEngine(engine) {
-    const state = engine.getState();
-    const match = /^adult-([A-Za-z]+)-/.exec(state.planId || '');
-    if (match && AP.FOCUS_IDS.indexOf(match[1]) !== -1) return match[1];
-    const labels = [];
-    (state.slots || []).forEach(s => {
-      if (s.phase === 'main' && s.focus && labels.indexOf(s.focus) === -1) labels.push(s.focus);
-    });
-    if (labels.length === 1) {
-      const hit = Object.keys(AP.FOCUS_LABEL).find(id => AP.FOCUS_LABEL[id] === labels[0]);
-      if (hit) return hit;
-    }
-    return 'mix';
+  function elapsedMs(run, now) {
+    if (!run) return 0;
+    const end = run.pausedAt != null ? run.pausedAt : now;
+    return Math.max(0, end - run.startedAt - run.pausedMs);
   }
 
-  function focusMark(day, current) {
-    const list = current.focusLog[day] || [];
-    if (!list.length) return 'done';
+  /* Each returns true when it changed the state, so the host saves. */
+  const Workout = {
+    /* A new draw for today. Allowed before the first cycle is counted. */
+    shuffle(state, now) {
+      if (state.run && state.run.cycles > 0) return false;
+      const day = dayKey(new Date(now));
+      state.shuffle = { day: day, n: shufflesFor(state, day) + 1 };
+      if (state.run) state.run.moves = AP.dailyMoves(day, state.shuffle.n);
+      return true;
+    },
+    start(state, now) {
+      if (state.run) return false;
+      state.run = { day: dayKey(new Date(now)), moves: todayMoves(state, now), startedAt: now, cycles: 0, pausedAt: null, pausedMs: 0 };
+      return true;
+    },
+    addCycle(state) {
+      if (!state.run) return false;
+      state.run.cycles += 1;
+      return true;
+    },
+    undoCycle(state) {
+      if (!state.run || state.run.cycles < 1) return false;
+      state.run.cycles -= 1;
+      return true;
+    },
+    pause(state, now) {
+      if (!state.run || state.run.pausedAt != null) return false;
+      state.run.pausedAt = now;
+      return true;
+    },
+    resume(state, now) {
+      if (!state.run || state.run.pausedAt == null) return false;
+      state.run.pausedMs += Math.max(0, now - state.run.pausedAt);
+      state.run.pausedAt = null;
+      return true;
+    },
+    /* Ends the workout. With at least one cycle it marks the day it
+     * started on; with none, nothing is logged. */
+    finish(state, now) {
+      const run = state.run;
+      if (!run) return { changed: false, logged: false };
+      state.run = null;
+      if (run.cycles < 1) return { changed: true, logged: false };
+      const minutes = Math.round(elapsedMs(run, now) / 60000);
+      state.completions[run.day] = true;
+      if (!state.focusLog[run.day]) state.focusLog[run.day] = [];
+      state.focusLog[run.day].push(LOG_ID);
+      state.last = { day: run.day, cycles: run.cycles, minutes: minutes };
+      return { changed: true, logged: true, day: run.day, cycles: run.cycles, minutes: minutes };
+    },
+  };
+
+  function dayMark(state, key) {
+    const list = state.focusLog[key] || [];
     const id = list[list.length - 1];
-    return id === 'mix' ? 'Mix' : (AP.FOCUS_LABEL[id] || id);
+    return id ? (AP.LOG_LABEL[id] || id) : 'done';
+  }
+
+  function week(state, now) {
+    const today = new Date(now);
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
+    const todayKey = dayKey(today);
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const key = dayKey(d);
+      const done = !!state.completions[key];
+      days.push({ key: key, weekday: WEEKDAY_NAMES[i], day: d.getDate(), today: key === todayKey, done: done, mark: done ? dayMark(state, key) : '' });
+    }
+    return days;
+  }
+
+  /* Everything a screen needs, for the web page and the iPhone app. */
+  function view(state, now) {
+    const run = state.run;
+    const days = week(state, now);
+    return {
+      status: !run ? 'idle' : (run.pausedAt != null ? 'paused' : 'running'),
+      moves: todayMoves(state, now).map(AP.moveView),
+      cycles: run ? run.cycles : 0,
+      cycleGoal: AP.CYCLES,
+      targetMinutes: AP.TARGET_MINUTES,
+      canShuffle: !run || run.cycles === 0,
+      startedAt: run ? run.startedAt : null,
+      pausedAt: run ? run.pausedAt : null,
+      pausedMs: run ? run.pausedMs : 0,
+      elapsedMs: elapsedMs(run, now),
+      last: state.last,
+      week: days,
+      trainedThisWeek: days.filter(d => d.done).length,
+    };
+  }
+
+  /* h:mm:ss past an hour, else m:ss. */
+  function fmtClock(ms) {
+    const s = Math.max(0, Math.floor((ms || 0) / 1000));
+    const p = n => String(n).padStart(2, '0');
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return h ? h + ':' + p(m) + ':' + p(s % 60) : m + ':' + p(s % 60);
+  }
+
+  function youtubeId(url) {
+    const m = /^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/.exec(String(url || ''));
+    return m ? m[1] : '';
   }
 
   /* ---------- page ---------- */
   function boot(doc) {
     const win = doc.defaultView;
+    const now = () => win.Date.now();
     /* Reading localStorage itself throws when the browser blocks storage;
      * every use below is guarded, so null just means nothing is kept. */
     let storage = null;
@@ -169,6 +282,8 @@
     const loaded = loadStoreFromRaw(raw);
     const store = loaded.state;
     const notices = [];
+    let openDemo = '';
+    let confirming = false;
 
     function showNotice(text) {
       if (notices.indexOf(text) === -1) notices.push(text);
@@ -188,80 +303,141 @@
     }
     if (loaded.changed) save();
 
-    function renderCalendar() {
+    function el(tag, attrs, children) {
+      const node = doc.createElement(tag);
+      Object.keys(attrs || {}).forEach(k => {
+        if (k === 'text') node.textContent = attrs[k];
+        else if (k === 'onclick') node.addEventListener('click', attrs[k]);
+        else node.setAttribute(k, attrs[k]);
+      });
+      (children || []).forEach(c => node.appendChild(c));
+      return node;
+    }
+    function act(fn) {
+      if (fn()) save();
+      render();
+    }
+
+    function renderCalendar(v) {
       const grid = $('weekGrid');
       grid.textContent = '';
-      const start = weekStart(new Date());
-      const today = dayKey(new Date());
-      let count = 0;
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-        const key = dayKey(d);
-        const done = !!store.completions[key];
-        if (done) count++;
-        const cell = doc.createElement('div');
-        cell.className = 'day' + (key === today ? ' today' : '') + (done ? ' done' : '');
-        cell.setAttribute('data-testid', 'calendar-day');
-        [['dow', WEEKDAY_NAMES[i]], ['dnum', String(d.getDate())], ['dmark', done ? '\u2713 ' + focusMark(key, store) : '']].forEach(part => {
-          const span = doc.createElement('span');
-          span.className = part[0];
-          span.textContent = part[1];
-          cell.appendChild(span);
-        });
-        grid.appendChild(cell);
-      }
-      $('calProgress').textContent = count === 1 ? '1 day trained this week' : count + ' days trained this week';
+      v.week.forEach(d => {
+        grid.appendChild(el('div', { class: 'day' + (d.today ? ' today' : '') + (d.done ? ' done' : ''), 'data-testid': 'calendar-day' }, [
+          el('span', { class: 'dow', text: d.weekday }),
+          el('span', { class: 'dnum', text: String(d.day) }),
+          el('span', { class: 'dmark', text: d.done ? '✓' : '' }),
+        ]));
+      });
+      $('calProgress').textContent = v.trainedThisWeek === 1 ? '1 day trained this week' : v.trainedThisWeek + ' days trained this week';
     }
 
-    const screens = root.SessionScreens.mount({
-      root: $('session'),
-      storage: storage,
-      storageKey: SESSION_KEY,
-      allowNewMix: true,
-      getPlan: () => AP.buildSession({ focus: store.lastFocus }),
-      onStatus: group => { doc.body.setAttribute('data-session', group); },
-      onFinish: summary => {
-        if (logFinished(store, summary, new Date(), focusFromEngine(screens.engine())).logged) save();
-        renderCalendar();
-      },
-    });
-
-    function renderFocus() {
-      const select = $('focusSelect');
-      if (!select.options.length) {
-        AP.FOCUS_OPTIONS.forEach(o => {
-          const option = doc.createElement('option');
-          option.value = o.id;
-          option.textContent = o.name;
-          select.appendChild(option);
-        });
+    function moveRow(m) {
+      const id = youtubeId(m.demoUrl);
+      const open = openDemo === m.id && id;
+      const row = el('li', { class: 'move' + (open ? ' open' : ''), 'data-testid': 'move' }, [
+        el('button', { type: 'button', class: 'move-head', 'aria-expanded': open ? 'true' : 'false', 'data-testid': 'move-toggle',
+          onclick: () => { openDemo = openDemo === m.id ? '' : m.id; render(); } }, [
+          el('span', { class: 'move-name', text: m.name }),
+          el('span', { class: 'move-reps', text: m.reps }),
+          el('span', { class: 'move-play', 'aria-hidden': 'true', text: open ? '▾' : '▶' }),
+        ]),
+      ]);
+      if (open) {
+        row.appendChild(el('p', { class: 'move-cue', text: m.cue }));
+        row.appendChild(el('div', { class: 'video-frame' }, [el('iframe', {
+          src: 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0',
+          title: m.name + ' demo',
+          'data-testid': 'demo-embed',
+          sandbox: 'allow-scripts allow-same-origin allow-presentation',
+          referrerpolicy: 'strict-origin-when-cross-origin',
+          allow: 'encrypted-media; picture-in-picture; fullscreen',
+        })]));
       }
-      select.value = store.lastFocus;
+      return row;
     }
-    $('focusSelect').addEventListener('change', () => {
-      store.lastFocus = sanitizeFocus($('focusSelect').value);
-      $('focusSelect').value = store.lastFocus;
-      save();
-      screens.refreshPlan();
-    });
 
-    renderFocus();
-    renderCalendar();
-    return { store: store, screens: screens };
+    function render() {
+      const v = view(store, now());
+      const active = v.status !== 'idle';
+      doc.body.setAttribute('data-session', active ? 'active' : 'idle');
+      $('weekCard').hidden = active;
+      const rootEl = $('session');
+      rootEl.textContent = '';
+      rootEl.setAttribute('data-status', v.status);
+      if (!active) {
+        confirming = false;
+        rootEl.appendChild(el('button', { type: 'button', class: 'btn primary start', 'data-testid': 'btn-start', text: 'Start',
+          onclick: () => act(() => Workout.start(store, now())) }));
+        if (v.last) {
+          rootEl.appendChild(el('p', { class: 'muted small last', 'data-testid': 'last-workout',
+            text: 'Last workout: ' + v.last.cycles + (v.last.cycles === 1 ? ' cycle' : ' cycles') + ' in ' + v.last.minutes + ' min' }));
+        }
+      } else {
+        rootEl.appendChild(el('div', { class: 'counters' }, [
+          el('div', { class: 'clock-wrap' }, [
+            el('p', { class: 'clock', id: 'clock', 'data-testid': 'clock', role: 'timer', 'aria-label': 'Workout time', text: fmtClock(v.elapsedMs) }),
+            el('p', { class: 'counter-sub muted', 'data-testid': 'clock-sub', text: v.status === 'paused' ? 'Paused' : 'of about ' + v.targetMinutes + ' min' }),
+          ]),
+          el('div', { class: 'cycle-wrap' }, [
+            el('p', { class: 'cycle-count', 'data-testid': 'cycle-count', 'aria-live': 'polite', 'aria-label': 'Cycle ' + v.cycles, text: String(v.cycles) }),
+            el('p', { class: 'counter-sub muted', text: 'cycles of ' + v.cycleGoal }),
+          ]),
+        ]));
+        rootEl.appendChild(el('button', { type: 'button', class: 'btn primary', 'data-testid': 'btn-cycle', text: '+1 Cycle',
+          onclick: () => act(() => Workout.addCycle(store)) }));
+        rootEl.appendChild(el('ol', { class: 'moves', 'data-testid': 'moves' }, v.moves.map(moveRow)));
+        const controls = [
+          v.status === 'paused'
+            ? el('button', { type: 'button', class: 'btn secondary', 'data-testid': 'btn-resume', text: 'Resume', onclick: () => act(() => Workout.resume(store, now())) })
+            : el('button', { type: 'button', class: 'btn secondary', 'data-testid': 'btn-pause', text: 'Pause', onclick: () => act(() => Workout.pause(store, now())) }),
+        ];
+        if (v.cycles > 0) controls.push(el('button', { type: 'button', class: 'btn secondary', 'data-testid': 'btn-undo', text: 'Undo cycle', onclick: () => act(() => Workout.undoCycle(store)) }));
+        if (v.canShuffle) controls.push(el('button', { type: 'button', class: 'btn secondary', 'data-testid': 'btn-shuffle', text: 'Shuffle moves', onclick: () => { openDemo = ''; act(() => Workout.shuffle(store, now())); } }));
+        controls.push(el('button', { type: 'button', class: 'btn danger', 'data-testid': 'btn-finish', text: 'Finish', onclick: () => { confirming = true; render(); } }));
+        rootEl.appendChild(el('div', { class: 'run-controls' }, controls));
+        if (confirming) {
+          const text = v.cycles > 0
+            ? 'Finish and save ' + v.cycles + (v.cycles === 1 ? ' cycle' : ' cycles') + ' in ' + Math.round(v.elapsedMs / 60000) + ' min?'
+            : 'No cycles counted yet. End without saving?';
+          rootEl.appendChild(el('div', { class: 'end-confirm', 'data-testid': 'finish-confirm' }, [
+            el('p', { text: text }),
+            el('div', { class: 'end-actions' }, [
+              el('button', { type: 'button', class: 'btn', 'data-testid': 'btn-finish-yes', text: v.cycles > 0 ? 'Save workout' : 'End',
+                onclick: () => { confirming = false; openDemo = ''; act(() => Workout.finish(store, now()).changed); } }),
+              el('button', { type: 'button', class: 'btn secondary', 'data-testid': 'btn-finish-no', text: 'Keep going',
+                onclick: () => { confirming = false; render(); } }),
+            ]),
+          ]));
+        }
+      }
+      renderCalendar(v);
+    }
+
+    /* Only the clock text changes between renders. */
+    win.setInterval(() => {
+      const clock = $('clock');
+      if (clock) clock.textContent = fmtClock(elapsedMs(store.run, now()));
+    }, 500);
+    render();
+    return { store: store, render: render };
   }
 
   const AdultApp = {
     LS_KEY: LS_KEY,
-    SESSION_KEY: SESSION_KEY,
     STORE_VERSION: STORE_VERSION,
+    LOG_ID: LOG_ID,
     NOTICE_CORRUPT: NOTICE_CORRUPT,
     NOTICE_PARTIAL: NOTICE_PARTIAL,
     defaultStore: defaultStore,
     migrate: migrate,
     loadStoreFromRaw: loadStoreFromRaw,
     backupRaw: backupRaw,
-    logFinished: logFinished,
-    focusFromEngine: focusFromEngine,
+    dayKey: dayKey,
+    todayMoves: todayMoves,
+    elapsedMs: elapsedMs,
+    Workout: Workout,
+    view: view,
+    fmtClock: fmtClock,
     boot: boot,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = AdultApp;

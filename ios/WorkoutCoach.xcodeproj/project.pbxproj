@@ -180,7 +180,6 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/../docs/session-engine.js",
 				"$(SRCROOT)/../docs/program.js",
 				"$(SRCROOT)/../docs/app.js",
 			);
@@ -188,13 +187,12 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/session-engine.js",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/program.js",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/app.js",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# The workout rules live in docs/ and are shared with the website.\nset -e\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nmkdir -p \"$DEST\"\nfor f in session-engine program app; do\n  cp \"${SRCROOT}/../docs/$f.js\" \"$DEST/$f.js\"\ndone\n";
+			shellScript = "# The workout rules live in docs/ and are shared with the website.\nset -e\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nmkdir -p \"$DEST\"\nfor f in program app; do\n  cp \"${SRCROOT}/../docs/$f.js\" \"$DEST/$f.js\"\ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
