@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 250" role="img" aria-label="A purple kettlebell, straining, saying git push --reps">
+  <title>Dev bell</title>
+  <!-- Bell Tolls mascot. Same drawing as the iPhone app's Mascot image (ios/scripts/make-mascot.sh). -->
+  <path d="M68 118 C58 40 98 26 138 26 C178 26 218 40 208 118" fill="none" stroke="#6d28d9" stroke-width="22" stroke-linecap="round"/>
+  <ellipse cx="138" cy="160" rx="100" ry="84" fill="#6d28d9"/>
+  <ellipse cx="98" cy="120" rx="16" ry="22" fill="#8c5cf5"/>
+  <path d="M92 145 L114 158 L92 171" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M184 145 L162 158 L184 171" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M110 200 Q138 222 166 200" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+  <path d="M248 140 q10 -14 0 -28" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+  <path d="M260 154 q16 -28 0 -56" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" opacity=".6"/>
+  <rect x="158" y="4" width="178" height="44" rx="10" fill="#1e1b4b" stroke="#a78bfa" stroke-width="2"/>
+  <path d="M190 47 L182 66 L208 47 Z" fill="#1e1b4b" stroke="#a78bfa" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="186" y="44" width="20" height="5" fill="#1e1b4b"/>
+  <text x="247" y="32" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="18" fill="#a7f3d0">git push --reps</text>
+</svg>

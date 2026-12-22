@@ -10,6 +10,14 @@ struct StartView: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 16) {
+                    // Same drawing as docs/mascot.svg (ios/scripts/make-mascot.sh).
+                    Image("Mascot")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 220)
+                        .padding(.bottom, -12)
+                        .accessibilityLabel("Bell Tolls mascot: a straining kettlebell saying git push --reps")
+                        .accessibilityIdentifier("mascot")
                     Text("Bell Tolls")
                         .font(.largeTitle.bold())
                         .foregroundStyle(Theme.ink)

@@ -89,6 +89,9 @@ h1 { font-size: clamp(1.8rem, 8vw, 2.6rem); letter-spacing: -.02em; margin: 8px 
 /* The start screen sits in the middle of the screen, centered both ways. */
 body[data-session="idle"] .page { min-height: calc(100svh - 64px); display: flex; flex-direction: column; justify-content: center; }
 body[data-session="idle"] h1 { text-align: center; }
+/* The mascot sits above the title on the start screen only. */
+.mascot { display: none; }
+body[data-session="idle"] .mascot { display: block; width: min(220px, 60vw); height: auto; margin: 0 auto -4px; }
 .app-notice { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--blue-soft); font-size: .92rem; }
 .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow); }
 .card h2 { margin: 0 0 6px; font-size: 1.25rem; }

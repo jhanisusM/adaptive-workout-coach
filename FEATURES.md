@@ -30,6 +30,7 @@ and use the `data-testid` selectors below, not class names.
 | --- | --- | --- | --- |
 | Only Start and this week | done | `boot` / `render` | `session-root` has `data-status="idle"` and holds only `btn-start` (plus `last-workout` after a saved workout). No focus picker, plan text, or notes. No `iframe`. |
 | Last workout line | done | `state.last` | After saving: `last-workout` reads "Last workout: N cycles in M min". |
+| Mascot | done | `docs/mascot.svg`, `.mascot` | `mascot` is above the title on the start screen only: a straining kettlebell saying "git push --reps". iOS: `Mascot` image in `StartView`. |
 | Centered | done | `body[data-session=idle] .page` | The title, Start card, and week card sit in the middle of the screen, centered both ways. iOS: `StartView`. |
 | Animated background | done | `body::before`, `glow-loop` | A 45-degree gradient whose light moves bottom-right, top-right, top-left, and back every 24 s. Off with reduced motion. iOS: `AnimatedBackground`, paused in the background. |
 | This week calendar | done | `week()` | `week-grid` has 7 `calendar-day` cells; a saved workout marks today with a check. `cal-progress` counts the days. Hidden during a workout. |
