@@ -313,6 +313,7 @@
       totalCycles: sum('cycles'),
       totalMinutes: sum('minutes'),
       thisMonth: list.filter(e => e.day.slice(0, 7) === month).length,
+      weekText: weekText(state, now),
       items: list.map((e, i) => {
         const d = parseDay(e.day);
         return {
@@ -324,6 +325,27 @@
         };
       }).reverse(),
     };
+  }
+
+  /* This week (Sunday to Saturday, like the calendar) as plain text to
+   * copy or share: built on the device, nothing is sent anywhere. */
+  function weekText(state, now) {
+    const today = new Date(now);
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
+    const first = dayKey(start);
+    const last = dayKey(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6));
+    const label = d => WEEKDAY_NAMES[d.getDay()] + ', ' + MONTH_NAMES[d.getMonth()] + ' ' + d.getDate();
+    const list = state.history.filter(e => e.day >= first && e.day <= last);
+    const lines = ['Bell Tolls · week of ' + label(start) + ', ' + start.getFullYear()];
+    if (!list.length) return lines.concat(['No workouts saved this week.']).join('\n');
+    const cycles = list.reduce((n, e) => n + e.cycles, 0);
+    const minutes = list.reduce((n, e) => n + e.minutes, 0);
+    lines.push(list.length + (list.length === 1 ? ' workout' : ' workouts') + ' · ' + cycles + (cycles === 1 ? ' cycle' : ' cycles') + ' · ' + minutes + ' min', '');
+    list.forEach(e => {
+      lines.push(label(parseDay(e.day)) + ': ' + e.cycles + (e.cycles === 1 ? ' cycle' : ' cycles') + ', ' + e.minutes + ' min' + (e.weightLb != null ? ', ' + e.weightLb + ' lb' : ''));
+      if (e.moves.length) lines.push('  ' + e.moves.map(id => AP.byId(id).name).join(', '));
+    });
+    return lines.join('\n');
   }
 
   /* The person's own data as a JSON file to keep: nothing leaves the
@@ -515,6 +537,8 @@
         ]));
       });
       $('historyEmpty').hidden = h.items.length > 0;
+      $('weekText').value = h.weekText;
+      $('shareWeekBtn').hidden = typeof win.navigator.share !== 'function';
     }
 
     function render() {
@@ -587,6 +611,16 @@
 
     $('tabToday').addEventListener('click', () => { screen = 'today'; render(); });
     $('tabHistory').addEventListener('click', () => { screen = 'history'; render(); });
+    $('copyWeekBtn').addEventListener('click', () => {
+      const text = weekText(store, now());
+      const done = ok => { $('weekStatus').textContent = ok ? 'Copied.' : 'Select the text above and copy it.'; };
+      const fallback = () => { const box = $('weekText'); box.focus(); box.select(); let ok = false; try { ok = doc.execCommand('copy'); } catch (e) { ok = false; } done(ok); };
+      if (win.navigator.clipboard && win.navigator.clipboard.writeText) win.navigator.clipboard.writeText(text).then(() => done(true), fallback);
+      else fallback();
+    });
+    $('shareWeekBtn').addEventListener('click', () => {
+      win.navigator.share({ title: 'Bell Tolls: this week', text: weekText(store, now()) }).catch(() => {});
+    });
     $('exportBtn').addEventListener('click', () => {
       const url = win.URL.createObjectURL(new win.Blob([exportData(store, now())], { type: 'application/json' }));
       const a = el('a', { href: url, download: 'bell-tolls-' + dayKey(new Date(now())) + '.json' });
@@ -621,6 +655,7 @@
     Workout: Workout,
     view: view,
     exportData: exportData,
+    weekText: weekText,
     HISTORY_KEEP: HISTORY_KEEP,
     fmtClock: fmtClock,
     boot: boot,

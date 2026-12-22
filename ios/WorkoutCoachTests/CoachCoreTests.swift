@@ -55,6 +55,9 @@ final class CoachCoreTests: XCTestCase {
         XCTAssertEqual(h.items.first?.weightLb, 35)
         XCTAssertEqual(h.items.first?.moves.count, 4)
         XCTAssertTrue(core.exportData().contains("\"workouts\""))
+        XCTAssertTrue(h.weekText.hasPrefix("Bell Tolls · week of "))
+        XCTAssertTrue(h.weekText.contains("1 workout · 2 cycles"))
+        XCTAssertTrue(h.weekText.contains("Kettlebell Hip Thrust"))
     }
 
     func testLoadsTheSharedCodeAndDrawsFiveMovesForToday() throws {

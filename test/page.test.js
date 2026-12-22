@@ -171,9 +171,12 @@ test('History tab: totals and saved workouts, newest first; Today brings the sta
   const items = p.doc.querySelectorAll('[data-testid="history-item"]');
   assert.strictEqual(items.length, 1);
   assert.match(items[0].textContent, /Tue, Dec 8, 2026.*2 cycles · 0 min · 35 lb/);
-  assert.match(items[0].textContent, /Goblet Squat to a Box, Plank, Kettlebell Thruster, Overhead Squat/);
+  assert.match(items[0].textContent, /Goblet Squat to a Box, Plank, Kettlebell Hip Thrust, Overhead Goblet Squat/);
   assert.strictEqual(p.text('total-cycles'), '2');
   assert.ok(p.visible('btn-export'));
+  assert.match(p.q('week-text').value, /^Bell Tolls · week of Sun, Dec 6, 2026\n1 workout · 2 cycles · 0 min/);
+  assert.ok(p.visible('btn-copy-week'));
+  assert.ok(!p.visible('btn-share-week'), 'Share shows only where the browser can share');
   p.close();
 });
 

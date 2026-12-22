@@ -125,6 +125,11 @@ body[data-session="idle"] h1 { text-align: center; }
 .history-list li { padding: 10px 0; border-top: 1px solid var(--line); }
 .history-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
 .history .btn { width: 100%; }
+.history h3 { margin: 4px 0 8px; font-size: 1rem; }
+.week-text { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: .85rem/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
+.week-actions { display: flex; gap: 8px; margin-top: 8px; }
+.week-actions .btn { flex: 1 1 0; }
+#weekStatus { min-height: 1.2em; margin: 6px 0 10px; }
 
 /* ---- Running workout: big clock and cycle count side by side ---- */
 .counters { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; margin-bottom: 16px; }

@@ -68,6 +68,7 @@ struct History: Decodable, Equatable {
     var totalCycles: Int
     var totalMinutes: Int
     var thisMonth: Int
+    var weekText: String
     var items: [HistoryItem]
 }
 

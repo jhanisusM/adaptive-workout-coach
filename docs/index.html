@@ -37,6 +37,13 @@
     <dl class="totals" id="historyTotals" data-testid="history-totals"></dl>
     <ol class="history-list" id="historyList" data-testid="history-list"></ol>
     <p class="muted small" id="historyEmpty" data-testid="history-empty" hidden>No saved workouts yet. Finish a workout and it shows up here.</p>
+    <h3>This week as text</h3>
+    <textarea class="week-text" id="weekText" data-testid="week-text" rows="7" readonly aria-label="This week's workouts as text"></textarea>
+    <div class="week-actions">
+      <button type="button" class="btn" id="copyWeekBtn" data-testid="btn-copy-week">Copy week</button>
+      <button type="button" class="btn secondary" id="shareWeekBtn" data-testid="btn-share-week" hidden>Share week</button>
+    </div>
+    <p class="muted small" id="weekStatus" data-testid="week-status" role="status"></p>
     <button type="button" class="btn secondary" id="exportBtn" data-testid="btn-export">Download my data</button>
   </section>
 </main>
