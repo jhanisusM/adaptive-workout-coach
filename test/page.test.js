@@ -176,6 +176,17 @@ test('the app is called Bell Tolls, with a favicon and a home-screen icon that e
   assert.match(fs.readFileSync(path.join(DOCS, 'favicon.svg'), 'utf8'), /<title>Bell Tolls<\/title>/);
 });
 
+test('the terminal-bell mascot sits above the title, with alt text, from a file that exists', () => {
+  const doc = new JSDOM(HTML).window.document;
+  const img = doc.querySelector('[data-testid="mascot"]');
+  assert.ok(img, 'mascot');
+  assert.strictEqual(img.nextElementSibling, doc.querySelector('h1'));
+  assert.match(img.getAttribute('alt'), /terminal prompt/);
+  const svg = fs.readFileSync(path.join(DOCS, img.getAttribute('src')), 'utf8');
+  assert.match(svg, /prefers-reduced-motion/, 'the cursor holds still with reduced motion');
+  assert.doesNotMatch(svg, /<script|href=/);
+});
+
 test('every script on the page exists, and the old guided-session files are gone', () => {
   assert.deepStrictEqual(SCRIPTS, ['program.js', 'app.js']);
   SCRIPTS.forEach(src => assert.ok(fs.existsSync(path.join(DOCS, src)), src));

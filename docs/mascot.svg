@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 230" role="img" aria-label="A navy kettlebell with a green terminal prompt on its face">
+  <title>Terminal bell</title>
+  <!-- Bell Tolls mascot. Same drawing as the iPhone app's Mascot image (ios/scripts/make-mascot.sh).
+       The purple outline keeps the navy bell visible on dark backgrounds. -->
+  <style>
+    .cursor { animation: blink 1.1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+  </style>
+  <path d="M58 112 C48 34 86 18 120 18 C154 18 192 34 182 112" fill="none" stroke="#6d28d9" stroke-width="34" stroke-linecap="round"/>
+  <path d="M58 112 C48 34 86 18 120 18 C154 18 192 34 182 112" fill="none" stroke="#1e1b4b" stroke-width="22" stroke-linecap="round"/>
+  <ellipse cx="120" cy="140" rx="100" ry="84" fill="#1e1b4b" stroke="#6d28d9" stroke-width="6"/>
+  <path d="M64 120 L92 142 L64 164" fill="none" stroke="#4ade80" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect class="cursor" x="108" y="156" width="56" height="14" rx="3" fill="#4ade80"/>
+</svg>
