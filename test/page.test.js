@@ -177,6 +177,31 @@ test('History tab: totals and saved workouts, newest first; Today brings the sta
   p.close();
 });
 
+test('Reset asks first, then starts the clock and cycles over with the same moves; nothing is saved', async () => {
+  const p = openPage();
+  p.click('btn-start');
+  const moves = Array.from(p.doc.querySelectorAll('.move-name')).map(n => n.textContent);
+  p.click('btn-cycle');
+  p.click('btn-cycle');
+  await advance(p, 5 * MIN);
+  p.click('btn-pause');
+  p.click('btn-reset');
+  p.click('btn-reset-no');
+  assert.strictEqual(p.text('cycle-count'), '2', 'Keep going changes nothing');
+  p.click('btn-reset');
+  assert.ok(p.visible('reset-confirm'));
+  p.click('btn-reset-yes');
+  assert.strictEqual(p.status(), 'running');
+  assert.strictEqual(p.text('cycle-count'), '0');
+  assert.strictEqual(p.text('clock'), '0:00');
+  assert.deepStrictEqual(Array.from(p.doc.querySelectorAll('.move-name')).map(n => n.textContent), moves);
+  await advance(p, 65);
+  assert.strictEqual(p.text('clock'), '1:05', 'the clock runs again from 0');
+  const store = JSON.parse(p.storage()['awc-demo-v1']);
+  assert.deepStrictEqual([store.history, store.completions], [[], {}]);
+  p.close();
+});
+
 test('the clock and cycles survive a reload and keep counting while closed', async () => {
   const first = openPage();
   first.click('btn-start');

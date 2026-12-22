@@ -264,6 +264,17 @@
       state.run.pausedAt = null;
       return true;
     },
+    /* Starts the clock and the cycle count over, keeping the same moves
+     * and weight. Nothing is logged. */
+    reset(state, now) {
+      const run = state.run;
+      if (!run) return false;
+      run.startedAt = now;
+      run.cycles = 0;
+      run.pausedAt = null;
+      run.pausedMs = 0;
+      return true;
+    },
     /* Ends the workout. With at least one cycle it marks the day it
      * started on; with none, nothing is logged. */
     finish(state, now) {
@@ -396,7 +407,7 @@
     const store = loaded.state;
     const notices = [];
     let openDemo = '';
-    let confirming = false;
+    let confirming = false;   /* false, 'finish' or 'reset' */
     let screen = 'today';
 
     function showNotice(text) {
@@ -565,9 +576,20 @@
         ];
         if (v.cycles > 0) controls.push(el('button', { type: 'button', class: 'btn secondary', 'data-testid': 'btn-undo', text: 'Undo cycle', onclick: () => act(() => Workout.undoCycle(store)) }));
         if (v.canShuffle) controls.push(el('button', { type: 'button', class: 'btn secondary', 'data-testid': 'btn-shuffle', text: 'Shuffle moves', onclick: () => { openDemo = ''; act(() => Workout.shuffle(store, now())); } }));
-        controls.push(el('button', { type: 'button', class: 'btn danger', 'data-testid': 'btn-finish', text: 'Finish', onclick: () => { confirming = true; render(); } }));
+        controls.push(el('button', { type: 'button', class: 'btn secondary', 'data-testid': 'btn-reset', text: 'Reset', onclick: () => { confirming = 'reset'; render(); } }));
+        controls.push(el('button', { type: 'button', class: 'btn danger', 'data-testid': 'btn-finish', text: 'Finish', onclick: () => { confirming = 'finish'; render(); } }));
         rootEl.appendChild(el('div', { class: 'run-controls' }, controls));
-        if (confirming) {
+        if (confirming === 'reset') {
+          rootEl.appendChild(el('div', { class: 'end-confirm', 'data-testid': 'reset-confirm' }, [
+            el('p', { text: 'Reset the clock and cycles to 0? This workout is not saved.' }),
+            el('div', { class: 'end-actions' }, [
+              el('button', { type: 'button', class: 'btn', 'data-testid': 'btn-reset-yes', text: 'Reset',
+                onclick: () => { confirming = false; act(() => Workout.reset(store, now())); } }),
+              el('button', { type: 'button', class: 'btn secondary', 'data-testid': 'btn-reset-no', text: 'Keep going',
+                onclick: () => { confirming = false; render(); } }),
+            ]),
+          ]));
+        } else if (confirming) {
           const text = v.cycles > 0
             ? 'Finish and save ' + v.cycles + (v.cycles === 1 ? ' cycle' : ' cycles') + ' in ' + Math.round(v.elapsedMs / 60000) + ' min?'
             : 'No cycles counted yet. End without saving?';

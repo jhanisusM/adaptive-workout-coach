@@ -7,6 +7,7 @@ struct RunView: View {
     let snapshot: Snapshot
     @State private var openMove: String?
     @State private var confirmFinish = false
+    @State private var confirmReset = false
 
     var body: some View {
         ScrollView {
@@ -25,6 +26,10 @@ struct RunView: View {
                 openMove = nil
                 core.finish()
             }
+            Button("Keep going", role: .cancel) {}
+        }
+        .confirmationDialog("Reset the clock and cycles to 0? This workout is not saved.", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Reset", role: .destructive) { core.reset() }
             Button("Keep going", role: .cancel) {}
         }
     }
@@ -127,6 +132,10 @@ struct RunView: View {
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityLabel("Shuffle moves")
             }
+            Button { confirmReset = true } label: { Image(systemName: "arrow.counterclockwise") }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityLabel("Reset")
+                .accessibilityIdentifier("btn-reset")
             Button("Finish") { confirmFinish = true }
                 .buttonStyle(SecondaryButtonStyle(tint: Theme.caution))
                 .accessibilityIdentifier("btn-finish")

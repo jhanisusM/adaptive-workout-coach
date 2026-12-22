@@ -42,6 +42,23 @@ final class CoachCoreTests: XCTestCase {
         XCTAssertEqual(makeCore().snapshot?.last?.weightLb, 40, "kept after a relaunch")
     }
 
+    func testResetStartsTheClockAndCyclesOver() throws {
+        let core = makeCore()
+        core.start()
+        let moves = core.snapshot?.moves
+        core.addCycle()
+        core.pause()
+        let before = try XCTUnwrap(core.snapshot?.startedAt)
+        core.reset()
+        let s = try XCTUnwrap(core.snapshot)
+        XCTAssertEqual(s.status, "running")
+        XCTAssertEqual(s.cycles, 0)
+        XCTAssertEqual(s.pausedMs, 0)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(s.startedAt), before)
+        XCTAssertEqual(s.moves, moves)
+        XCTAssertEqual(s.history.workouts, 0)
+    }
+
     func testFinishedWorkoutsGoIntoTheHistory() throws {
         let core = makeCore()
         XCTAssertEqual(core.snapshot?.history.workouts, 0)

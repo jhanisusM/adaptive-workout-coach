@@ -48,6 +48,7 @@ and use the `data-testid` selectors below, not class names.
 | Pause / Resume | done | `Workout.pause`, `resume` | `btn-pause` sets `data-status="paused"` and holds the clock; `btn-resume` continues. |
 | Demo per move | done | `moveRow` | Tapping `move-toggle` opens that move's cue and one `demo-embed` iframe (`https://www.youtube-nocookie.com/embed/<id>?rel=0`, sandboxed, no autoplay). Opening another closes the first. |
 | Finish with confirm | done | `Workout.finish` | `btn-finish` opens `finish-confirm`. With cycles: `btn-finish-yes` saves, marks the day `Kettlebell`, and returns to Start. With none: ends without saving. `btn-finish-no` keeps going. |
+| Reset | done | `Workout.reset` | `btn-reset` opens `reset-confirm`; `btn-reset-yes` sets the clock and cycles to 0 and unpauses, same moves and weight, nothing saved; `btn-reset-no` keeps going. iOS: `arrow.counterclockwise` button in `RunView`. |
 | Save failure notice | done | `app-notice` | When localStorage `setItem` throws, `app-notice` says the browser could not save; the workout keeps running. |
 | Old saves | done | `migrate` | Saves from every earlier version keep their trained days and day marks, with no notice. Focus picks, phases, and guided sessions are dropped. Broken saves reset with `app-notice` and a backup key. |
 
