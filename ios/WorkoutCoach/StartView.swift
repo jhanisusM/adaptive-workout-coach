@@ -5,6 +5,7 @@ import SwiftUI
 struct StartView: View {
     @Environment(CoachCore.self) private var core
     let snapshot: Snapshot
+    @State private var screen = "today"
 
     var body: some View {
         GeometryReader { geometry in
@@ -14,6 +15,18 @@ struct StartView: View {
                         .font(.largeTitle.bold())
                         .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
+
+                    Picker("Screen", selection: $screen) {
+                        Text("Today").tag("today")
+                        Text("History").tag("history")
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 320)
+                    .accessibilityIdentifier("view-tabs")
+
+                    if screen == "history" {
+                        HistoryView(history: snapshot.history)
+                    } else {
 
                     if let notice = snapshot.notice {
                         Text(notice)
@@ -39,6 +52,7 @@ struct StartView: View {
                     .card()
 
                     WeekView(days: snapshot.week, trained: snapshot.trainedThisWeek)
+                    }
 
                     Text("Not medical advice. Stop for sharp pain.")
                         .font(.footnote)
@@ -107,6 +121,67 @@ struct PlanPicker: View {
             }
         }
         .padding(.top, 6)
+    }
+}
+
+/// Totals and saved workouts, kept only on this device, with a Share
+/// button so the person can keep their own copy.
+struct HistoryView: View {
+    @Environment(CoachCore.self) private var core
+    let history: History
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("History").font(.title3.bold()).foregroundStyle(Theme.ink)
+            Text("Saved only on this device. No account, no server.")
+                .font(.footnote).foregroundStyle(Theme.muted)
+            HStack(spacing: 8) {
+                total("Workouts", history.workouts)
+                total("This month", history.thisMonth)
+                total("Cycles", history.totalCycles)
+                total("Minutes", history.totalMinutes)
+            }
+            if history.items.isEmpty {
+                Text("No saved workouts yet. Finish a workout and it shows up here.")
+                    .font(.subheadline).foregroundStyle(Theme.muted)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(history.items) { item in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(item.label).font(.subheadline.bold()).foregroundStyle(Theme.ink)
+                                Spacer()
+                                Text(facts(item)).font(.subheadline).foregroundStyle(Theme.muted)
+                            }
+                            Text(item.moves.joined(separator: ", ")).font(.footnote).foregroundStyle(Theme.muted)
+                        }
+                        .padding(.vertical, 10)
+                        .accessibilityElement(children: .combine)
+                        Divider()
+                    }
+                }
+            }
+            ShareLink(item: core.exportData(), preview: SharePreview("Bell Tolls history")) {
+                Label("Share my data", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .accessibilityIdentifier("btn-export")
+        }
+        .card()
+    }
+
+    private func total(_ label: String, _ n: Int) -> some View {
+        VStack(spacing: 2) {
+            Text("\(n)").font(.title3.weight(.heavy)).monospacedDigit().foregroundStyle(Theme.ink)
+            Text(label).font(.caption2.bold()).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 10)
+        .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func facts(_ item: HistoryItem) -> String {
+        "\(item.cycles) \(item.cycles == 1 ? "cycle" : "cycles") · \(item.minutes) min" + (item.weightLb.map { " · \($0) lb" } ?? "")
     }
 }
 

@@ -21,7 +21,7 @@ test('older saves keep their trained days and drop everything else quietly', () 
   Object.keys(OLD).forEach(name => {
     const r = App.loadStoreFromRaw(JSON.stringify(OLD[name]));
     assert.strictEqual(r.notice, null, name);
-    assert.deepStrictEqual(r.state, { version: 8, completions: OLD[name].completions, focusLog: {}, shuffle: null, run: null, last: null, settings: SETTINGS }, name);
+    assert.deepStrictEqual(r.state, { version: 8, completions: OLD[name].completions, focusLog: {}, shuffle: null, run: null, last: null, settings: SETTINGS, history: [] }, name);
   });
   const v7 = App.loadStoreFromRaw(JSON.stringify({ version: 7, lastFocus: 'Complex', completions: { '2026-11-10': true }, focusLog: { '2026-11-10': ['Arms', 'Kettlebell'], '2026-11-12': ['mix'] } }));
   assert.strictEqual(v7.notice, null);
@@ -150,4 +150,32 @@ test('plan, picked moves and weight: kept in the save, checked on load, locked d
   const oldRun = App.loadStoreFromRaw(JSON.stringify({ version: 8, completions: {}, focusLog: {},
     run: { day: '2026-12-08', moves: ['kettlebell-halo'], startedAt: T0, cycles: 0 } })).state.run;
   assert.deepStrictEqual([oldRun.plan, oldRun.weightLb], ['random', null], 'a run from before plans still loads');
+});
+
+test('each saved workout goes into the history on this device; bad entries are dropped on load', () => {
+  const s = App.defaultStore();
+  App.Workout.start(s, T0);
+  App.Workout.finish(s, T0 + MIN);
+  assert.deepStrictEqual(s.history, [], 'no cycles, nothing saved');
+  App.Workout.start(s, T0);
+  App.Workout.addCycle(s);
+  App.Workout.addCycle(s);
+  App.Workout.finish(s, T0 + 20 * MIN);
+  App.Workout.setWeight(s, T0, 40);
+  App.Workout.start(s, T0 + 24 * 3600000);
+  App.Workout.addCycle(s);
+  App.Workout.finish(s, T0 + 24 * 3600000 + 10 * MIN);
+  assert.deepStrictEqual(s.history[0], { day: '2026-12-08', startedAt: T0, cycles: 2, minutes: 20, weightLb: 35, plan: 'preset', moves: AP.PRESET });
+  const h = App.view(s, T0 + 25 * 3600000).history;
+  assert.deepStrictEqual([h.workouts, h.thisMonth, h.totalCycles, h.totalMinutes], [2, 2, 3, 30]);
+  assert.deepStrictEqual(h.items.map(i => [i.label, i.weightLb]), [['Wed, Dec 9, 2026', 40], ['Tue, Dec 8, 2026', 35]], 'newest first');
+  assert.deepStrictEqual(h.items[1].moves, ['Goblet Squat to a Box', 'Plank', 'Kettlebell Thruster', 'Overhead Squat']);
+  const again = App.loadStoreFromRaw(JSON.stringify(Object.assign({}, s, { history: s.history.concat([{ day: 'nope' }, 5, { day: '2026-12-10', startedAt: T0, cycles: 1, minutes: 3, moves: ['gone', 'kettlebell-halo'] }]) })));
+  assert.strictEqual(again.notice, null);
+  assert.strictEqual(again.state.history.length, 3);
+  assert.deepStrictEqual(again.state.history[2], { day: '2026-12-10', startedAt: T0, cycles: 1, minutes: 3, weightLb: null, plan: 'random', moves: ['kettlebell-halo'] });
+  const data = JSON.parse(App.exportData(s, T0));
+  assert.strictEqual(data.workouts.length, 2);
+  assert.deepStrictEqual(data.trainedDays, ['2026-12-08', '2026-12-09']);
+  assert.strictEqual(data.workouts[0].moves[1], 'Plank');
 });

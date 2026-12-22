@@ -151,6 +151,32 @@ test('Pick: tick moves to build the workout; Start waits for at least one; the c
   reopened.close();
 });
 
+test('History tab: totals and saved workouts, newest first; Today brings the start screen back', () => {
+  const p = openPage();
+  p.click('tab-history');
+  assert.ok(p.visible('history'));
+  assert.ok(!p.visible('session-root') && !p.visible('week-grid'));
+  assert.ok(p.visible('history-empty'));
+  assert.strictEqual(p.text('total-workouts'), '0');
+  p.click('tab-today');
+  p.click('btn-start');
+  assert.ok(!p.visible('view-tabs'), 'no tabs during a workout');
+  p.click('btn-cycle');
+  p.click('btn-cycle');
+  p.click('btn-finish');
+  p.click('btn-finish-yes');
+  p.click('tab-history');
+  assert.strictEqual(p.q('tab-history').getAttribute('aria-selected'), 'true');
+  assert.ok(!p.visible('history-empty'));
+  const items = p.doc.querySelectorAll('[data-testid="history-item"]');
+  assert.strictEqual(items.length, 1);
+  assert.match(items[0].textContent, /Tue, Dec 8, 2026.*2 cycles · 0 min · 35 lb/);
+  assert.match(items[0].textContent, /Goblet Squat to a Box, Plank, Kettlebell Thruster, Overhead Squat/);
+  assert.strictEqual(p.text('total-cycles'), '2');
+  assert.ok(p.visible('btn-export'));
+  p.close();
+});
+
 test('the clock and cycles survive a reload and keep counting while closed', async () => {
   const first = openPage();
   first.click('btn-start');
@@ -248,7 +274,7 @@ test('old saves load quietly: no notice, trained days kept', () => {
     assert.strictEqual(p.status(), 'idle', name);
     const store = JSON.parse(p.storage()['awc-demo-v1']);
     assert.deepStrictEqual(store, { version: 8, completions: OLD[name].completions, focusLog: {}, shuffle: null, run: null, last: null,
-      settings: { plan: 'preset', custom: [], weightLb: 35 } }, name);
+      settings: { plan: 'preset', custom: [], weightLb: 35 }, history: [] }, name);
     p.close();
   });
 });
