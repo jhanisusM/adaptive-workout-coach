@@ -52,12 +52,12 @@ async function advance(page, seconds) {
 }
 const MIN = 60;
 
-test('the start screen is just Start and this week: no picker, no plan text, no notes', () => {
+test('the start screen is Start, the plan, the bell weight, and this week: no notes or videos', () => {
   const p = openPage();
   assert.strictEqual(p.status(), 'idle');
   assert.ok(p.visible('btn-start'));
   assert.strictEqual(p.text('btn-start'), 'Start');
-  assert.strictEqual(p.q('session-root').children.length, 1, 'only the Start button');
+  assert.deepStrictEqual(Array.from(p.q('session-root').children).map(n => n.getAttribute('data-testid')), ['btn-start', 'plan']);
   ['focus-select', 'session-title', 'time-estimate', 'phase-breakdown', 'plan-list', 'safety-notes', 'btn-new-mix'].forEach(id => assert.strictEqual(p.q(id), null, id));
   assert.strictEqual(p.doc.querySelector('.lede'), null);
   assert.strictEqual(p.doc.querySelectorAll('iframe').length, 0, 'no video before Start');
@@ -66,8 +66,9 @@ test('the start screen is just Start and this week: no picker, no plan text, no 
   p.close();
 });
 
-test('Start shows the clock, the cycle counter, and today\'s 5 moves with demos one at a time', async () => {
+test('Start shows the clock, the cycle counter, and today\'s 5 random moves with demos one at a time', async () => {
   const p = openPage();
+  p.click('plan-random');
   p.click('btn-start');
   assert.strictEqual(p.status(), 'running');
   assert.strictEqual(p.doc.body.getAttribute('data-session'), 'active');
@@ -96,6 +97,7 @@ test('Start shows the clock, the cycle counter, and today\'s 5 moves with demos 
 
 test('+1 Cycle counts, Undo takes one back, shuffle only before the first cycle', () => {
   const p = openPage();
+  p.click('plan-random');
   p.click('btn-start');
   const before = Array.from(p.doc.querySelectorAll('.move-name')).map(n => n.textContent).join();
   p.click('btn-shuffle');
@@ -107,6 +109,46 @@ test('+1 Cycle counts, Undo takes one back, shuffle only before the first cycle'
   p.click('btn-undo');
   assert.strictEqual(p.text('cycle-count'), '1');
   p.close();
+});
+
+test('My 4 is the default: goblet squat, plank, hip thrust, overhead goblet squat at 35 lb, and no shuffle', () => {
+  const p = openPage();
+  assert.strictEqual(p.q('plan-preset').getAttribute('aria-checked'), 'true');
+  const names = () => Array.from(p.doc.querySelectorAll('[data-testid="plan-moves"] li')).map(n => n.textContent);
+  assert.deepStrictEqual(names(), ['Goblet Squat to a Box', 'Plank', 'Kettlebell Hip Thrust', 'Overhead Goblet Squat']);
+  assert.strictEqual(p.text('weight-value'), '35 lb');
+  p.click('weight-up');
+  p.click('weight-up');
+  p.click('weight-down');
+  assert.strictEqual(p.text('weight-value'), '40 lb');
+  p.click('btn-start');
+  assert.deepStrictEqual(Array.from(p.doc.querySelectorAll('.move-name')).map(n => n.textContent), ['Goblet Squat to a Box', 'Plank', 'Kettlebell Hip Thrust', 'Overhead Goblet Squat']);
+  assert.strictEqual(p.q('btn-shuffle'), null, 'the preset does not shuffle');
+  assert.match(p.text('clock-sub'), /40 lb$/);
+  p.click('btn-cycle');
+  p.click('btn-finish');
+  p.click('btn-finish-yes');
+  assert.strictEqual(JSON.parse(p.storage()['awc-demo-v1']).last.weightLb, 40);
+  p.close();
+});
+
+test('Pick: tick moves to build the workout; Start waits for at least one; the choice is kept', () => {
+  const p = openPage();
+  p.click('plan-custom');
+  assert.ok(p.q('btn-start').disabled);
+  assert.ok(p.visible('pick-hint'));
+  const box = id => p.doc.querySelector('[data-testid="choice"][value="' + id + '"]');
+  box('kettlebell-swing').click();
+  box('kettlebell-halo').click();
+  box('kettlebell-swing').click();
+  box('kettlebell-swing').click();
+  assert.ok(!p.q('btn-start').disabled);
+  const reopened = openPage({ saved: p.storage() });
+  assert.strictEqual(reopened.q('plan-custom').getAttribute('aria-checked'), 'true');
+  reopened.click('btn-start');
+  assert.deepStrictEqual(Array.from(reopened.doc.querySelectorAll('.move-name')).map(n => n.textContent), ['Kettlebell Halo', 'Two-Hand Swing']);
+  p.close();
+  reopened.close();
 });
 
 test('the clock and cycles survive a reload and keep counting while closed', async () => {
@@ -216,7 +258,8 @@ test('old saves load quietly: no notice, trained days kept', () => {
     assert.strictEqual(p.q('app-notice').hidden, true, name);
     assert.strictEqual(p.status(), 'idle', name);
     const store = JSON.parse(p.storage()['awc-demo-v1']);
-    assert.deepStrictEqual(store, { version: 8, completions: OLD[name].completions, focusLog: {}, shuffle: null, run: null, last: null }, name);
+    assert.deepStrictEqual(store, { version: 8, completions: OLD[name].completions, focusLog: {}, shuffle: null, run: null, last: null,
+      settings: { plan: 'preset', custom: [], weightLb: 35 } }, name);
     p.close();
   });
 });

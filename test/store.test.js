@@ -9,12 +9,19 @@ const OLD = require(path.join(__dirname, 'fixtures', 'old-saves.json'));
 
 const T0 = new Date(2026, 11, 8, 18, 0).getTime();
 const MIN = 60000;
+const SETTINGS = { plan: 'preset', custom: [], weightLb: 35 };
+/* A store on the random plan, for the draw and shuffle tests. */
+function randomStore() {
+  const s = App.defaultStore();
+  App.Workout.setPlan(s, T0, 'random');
+  return s;
+}
 
 test('older saves keep their trained days and drop everything else quietly', () => {
   Object.keys(OLD).forEach(name => {
     const r = App.loadStoreFromRaw(JSON.stringify(OLD[name]));
     assert.strictEqual(r.notice, null, name);
-    assert.deepStrictEqual(r.state, { version: 8, completions: OLD[name].completions, focusLog: {}, shuffle: null, run: null, last: null }, name);
+    assert.deepStrictEqual(r.state, { version: 8, completions: OLD[name].completions, focusLog: {}, shuffle: null, run: null, last: null, settings: SETTINGS }, name);
   });
   const v7 = App.loadStoreFromRaw(JSON.stringify({ version: 7, lastFocus: 'Complex', completions: { '2026-11-10': true }, focusLog: { '2026-11-10': ['Arms', 'Kettlebell'], '2026-11-12': ['mix'] } }));
   assert.strictEqual(v7.notice, null);
@@ -23,7 +30,8 @@ test('older saves keep their trained days and drop everything else quietly', () 
 });
 
 test('a current save round-trips unchanged, including a workout in progress', () => {
-  const s = App.defaultStore();
+  const s = randomStore();
+  App.Workout.setWeight(s, T0, 40);
   App.Workout.shuffle(s, T0);
   App.Workout.start(s, T0);
   App.Workout.addCycle(s);
@@ -42,7 +50,7 @@ test('broken JSON resets with the reset notice; bad days give the soft notice; a
 });
 
 test('today\'s moves come from the date; shuffle draws again and is kept for the day', () => {
-  const s = App.defaultStore();
+  const s = randomStore();
   const first = App.todayMoves(s, T0);
   assert.deepStrictEqual(first, AP.dailyMoves('2026-12-08', 0));
   assert.deepStrictEqual(App.todayMoves(s, T0 + 3 * 3600000), first, 'same all day');
@@ -71,7 +79,7 @@ test('the clock runs from Start, keeps going while closed, and stops while pause
 });
 
 test('cycles count up and down; shuffle is allowed only before the first cycle', () => {
-  const s = App.defaultStore();
+  const s = randomStore();
   App.Workout.start(s, T0);
   const moves = s.run.moves.slice();
   assert.ok(App.Workout.shuffle(s, T0 + 1000));
@@ -97,10 +105,10 @@ test('finishing with cycles marks the day and keeps a summary; with none, nothin
   App.Workout.start(s, T0 + 10 * MIN);
   for (let i = 0; i < 4; i++) App.Workout.addCycle(s);
   const done = App.Workout.finish(s, T0 + 41 * MIN);
-  assert.deepStrictEqual(done, { changed: true, logged: true, day: '2026-12-08', cycles: 4, minutes: 31 });
+  assert.deepStrictEqual(done, { changed: true, logged: true, day: '2026-12-08', cycles: 4, minutes: 31, weightLb: 35 });
   assert.deepStrictEqual(s.completions, { '2026-12-08': true });
   assert.deepStrictEqual(s.focusLog, { '2026-12-08': ['Kettlebell'] });
-  assert.deepStrictEqual(s.last, { day: '2026-12-08', cycles: 4, minutes: 31 });
+  assert.deepStrictEqual(s.last, { day: '2026-12-08', cycles: 4, minutes: 31, weightLb: 35 });
   assert.strictEqual(s.run, null);
   const v = App.view(s, T0 + 42 * MIN);
   assert.strictEqual(v.status, 'idle');
@@ -115,4 +123,31 @@ test('a workout started before midnight is logged on the day it started', () => 
   App.Workout.addCycle(s);
   App.Workout.finish(s, late + 30 * MIN);
   assert.deepStrictEqual(Object.keys(s.completions), ['2026-12-08']);
+});
+
+test('plan, picked moves and weight: kept in the save, checked on load, locked during a workout', () => {
+  const s = App.defaultStore();
+  assert.deepStrictEqual(s.settings, SETTINGS);
+  assert.deepStrictEqual(App.todayMoves(s, T0), AP.PRESET);
+  assert.strictEqual(App.Workout.shuffle(s, T0), false, 'the preset does not shuffle');
+  assert.strictEqual(App.Workout.setPlan(s, T0, 'nope'), false);
+  assert.ok(App.Workout.setPlan(s, T0, 'custom'));
+  assert.strictEqual(App.Workout.start(s, T0), false, 'nothing picked yet');
+  assert.strictEqual(App.view(s, T0).canStart, false);
+  App.Workout.toggleMove(s, T0, 'kettlebell-plank');
+  assert.strictEqual(App.Workout.toggleMove(s, T0, 'nope'), false);
+  assert.strictEqual(App.Workout.setWeight(s, T0, -5), false);
+  assert.strictEqual(App.Workout.setWeight(s, T0, AP.MAX_WEIGHT_LB + 5), false);
+  assert.ok(App.Workout.setWeight(s, T0, 50));
+  assert.ok(App.Workout.start(s, T0));
+  assert.deepStrictEqual([s.run.moves, s.run.plan, s.run.weightLb], [['kettlebell-plank'], 'custom', 50]);
+  assert.strictEqual(App.Workout.setPlan(s, T0, 'preset'), false, 'locked while running');
+  assert.strictEqual(App.Workout.setWeight(s, T0, 20), false, 'locked while running');
+  const loaded = App.loadStoreFromRaw(JSON.stringify({ version: 8, completions: {}, focusLog: {},
+    settings: { plan: 'custom', custom: ['kettlebell-halo', 'nope', 'kettlebell-halo'], weightLb: 'heavy' } }));
+  assert.strictEqual(loaded.notice, null);
+  assert.deepStrictEqual(loaded.state.settings, { plan: 'custom', custom: ['kettlebell-halo'], weightLb: 35 });
+  const oldRun = App.loadStoreFromRaw(JSON.stringify({ version: 8, completions: {}, focusLog: {},
+    run: { day: '2026-12-08', moves: ['kettlebell-halo'], startedAt: T0, cycles: 0 } })).state.run;
+  assert.deepStrictEqual([oldRun.plan, oldRun.weightLb], ['random', null], 'a run from before plans still loads');
 });

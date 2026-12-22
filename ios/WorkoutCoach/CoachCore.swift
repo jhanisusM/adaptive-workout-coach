@@ -52,9 +52,12 @@ final class CoachCore {
     func resume() { act("resume") }
     func shuffle() { act("shuffle") }
     func finish() { act("finish") }
+    func setPlan(_ id: String) { act("setPlan", id) }
+    func toggleMove(_ id: String) { act("toggleMove", id) }
+    func setWeight(_ lb: Int) { act("setWeight", lb) }
 
-    private func act(_ name: String) {
-        _ = bridge?.invokeMethod("act", withArguments: [name])
+    private func act(_ name: String, _ arg: Any? = nil) {
+        _ = bridge?.invokeMethod("act", withArguments: arg.map { [name, $0] } ?? [name])
         refresh()
     }
 

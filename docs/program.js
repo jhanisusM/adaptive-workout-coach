@@ -2,7 +2,9 @@
 /* Bell Tolls program: one kettlebell, a random pick of moves
  * for the day, done in cycles.
  *
- * Each day gets DAILY_MOVES moves drawn at random from MOVES. The draw is
+ * Three plans: PRESET (the person's own four, the default), a random
+ * draw, or moves they pick themselves. The random plan gets DAILY_MOVES
+ * moves drawn at random from MOVES. The draw is
  * seeded by the date, so it stays the same all day (and on every device
  * that shares the save); a shuffle draws again. One cycle is every move
  * once, back to back. The plan is CYCLES cycles in about TARGET_MINUTES,
@@ -14,6 +16,10 @@
   const DAILY_MOVES = 5;
   const CYCLES = 4;
   const TARGET_MINUTES = 30;
+  /* The bell weight, in pounds: a default and the stepper's range. */
+  const DEFAULT_WEIGHT_LB = 35;
+  const WEIGHT_STEP_LB = 5;
+  const MAX_WEIGHT_LB = 200;
 
   /* reps: what one cycle asks for. kneeLoad marks the moves that bend the
    * knee under load; they say to keep a comfortable depth. */
@@ -63,10 +69,31 @@
     { id: 'kettlebell-triceps-extension', name: 'Overhead Triceps Extension', reps: '10 reps',
       cue: 'Bell by the horns behind the head, elbows forward, ribs down.',
       url: 'https://www.youtube.com/watch?v=qS5q6FgddTI' },
+    { id: 'kettlebell-plank', name: 'Plank', reps: '30 sec',
+      cue: 'Elbows under the shoulders, squeeze the glutes, ribs down, one straight line from head to heels.',
+      url: 'https://www.youtube.com/watch?v=mwlp75MS6Rg' },
+    { id: 'kettlebell-thruster', name: 'Kettlebell Thruster', reps: '8 reps', kneeLoad: true,
+      cue: 'Bell in the rack at the chest, squat down, then drive up and press it overhead in one move.',
+      url: 'https://www.youtube.com/watch?v=LJhBaMR0QNM' },
+    { id: 'kettlebell-hip-thrust', name: 'Kettlebell Hip Thrust', reps: '10 reps',
+      cue: 'Upper back on a bench, bell held on the hips, feet flat, drive the hips up until knees, hips and shoulders line up.',
+      url: 'https://www.youtube.com/watch?v=k03vaBAL-GA' },
+    { id: 'kettlebell-overhead-squat', name: 'Overhead Goblet Squat', reps: '6 reps', kneeLoad: true,
+      cue: 'Hold the bell by the horns overhead with both arms straight, ribs down, squat only as deep as the arms stay up.',
+      url: 'https://www.youtube.com/watch?v=W0xSZ9e3Ju8' },
     { id: 'kettlebell-pullover', name: 'Kettlebell Pullover', reps: '8 reps',
       cue: 'Bell by the horns, arms long, take it back overhead with soft elbows, then pull it back over the chest.',
       url: 'https://www.youtube.com/watch?v=C9WHRsKJQ9k' },
   ];
+
+  /* The plans the start screen offers. PRESET is the person's routine. */
+  const PRESET = ['kettlebell-goblet-squat', 'kettlebell-plank', 'kettlebell-hip-thrust', 'kettlebell-overhead-squat'];
+  const PLANS = [
+    { id: 'preset', name: 'My 4' },
+    { id: 'random', name: 'Random ' + DAILY_MOVES },
+    { id: 'custom', name: 'Pick' },
+  ];
+  const DEFAULT_PLAN = 'preset';
 
   /* Labels for days logged by earlier versions of the app. */
   const LOG_LABEL = {
@@ -116,6 +143,12 @@
     DAILY_MOVES: DAILY_MOVES,
     CYCLES: CYCLES,
     TARGET_MINUTES: TARGET_MINUTES,
+    DEFAULT_WEIGHT_LB: DEFAULT_WEIGHT_LB,
+    WEIGHT_STEP_LB: WEIGHT_STEP_LB,
+    MAX_WEIGHT_LB: MAX_WEIGHT_LB,
+    PRESET: PRESET,
+    PLANS: PLANS,
+    DEFAULT_PLAN: DEFAULT_PLAN,
     MOVES: MOVES,
     LOG_LABEL: LOG_LABEL,
     byId: id => BY_ID.get(id) || null,

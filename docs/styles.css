@@ -103,6 +103,19 @@ body[data-session="idle"] .mascot { display: block; width: min(150px, 42vw); hei
 .btn.danger { background: var(--red-soft); color: var(--red); }
 .btn.primary { display: block; width: 100%; min-height: 72px; font-size: 1.5rem; border-radius: 16px; }
 .last { margin-top: 10px; text-align: center; }
+/* Plan picker on the start screen. */
+.plan { margin-top: 16px; display: grid; gap: 12px; }
+.plan-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--green-soft); }
+.plan-tab { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font-weight: 700; cursor: pointer; }
+.plan-tab[aria-checked="true"] { background: var(--green); color: var(--on-accent); }
+.plan-moves { margin: 0; padding-left: 1.4em; line-height: 1.6; }
+.choices { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.choices label { display: flex; gap: 8px; align-items: center; min-height: 36px; font-size: .95rem; cursor: pointer; }
+.choices input { width: 20px; height: 20px; accent-color: var(--green); }
+.weight { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.btn.step { min-width: 48px; padding: 0; font-size: 1.4rem; }
+.weight-value { min-width: 5ch; text-align: center; font-weight: 800; font-size: 1.2rem; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ---- Running workout: big clock and cycle count side by side ---- */
 .counters { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; margin-bottom: 16px; }

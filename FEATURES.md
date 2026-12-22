@@ -29,6 +29,8 @@ and use the `data-testid` selectors below, not class names.
 | Feature | Status | Location | Web test reference |
 | --- | --- | --- | --- |
 | Only Start and this week | done | `boot` / `render` | `session-root` has `data-status="idle"` and holds only `btn-start` (plus `last-workout` after a saved workout). No focus picker, plan text, or notes. No `iframe`. |
+| Plan: My 4, Random 5, Pick | done | `AP.PRESET`, `AP.PLANS`, `planPicker` | `plan-preset` is the default: Goblet Squat to a Box, Plank, Kettlebell Hip Thrust, Overhead Goblet Squat (`plan-moves`). `plan-random` draws 5 a day and is the only plan with `btn-shuffle`. `plan-custom` shows `choice` checkboxes; `btn-start` is disabled with `pick-hint` until one is ticked. Kept in `settings`. iOS: `PlanPicker`. |
+| Bell weight | done | `settings.weightLb`, `Workout.setWeight` | `weight-value` starts at 35 lb; `weight-down` / `weight-up` step 5 lb (0 to 200). Saved with the workout (`last.weightLb`) and shown under the clock (`clock-sub`). |
 | Last workout line | done | `state.last` | After saving: `last-workout` reads "Last workout: N cycles in M min". |
 | Mascot | done | `docs/mascot.svg`, `.mascot` | `mascot` is above the title on the start screen only: a navy kettlebell with a green `>_` prompt; the cursor blinks unless reduced motion is on. iOS: `Mascot` image in `StartView`. |
 | Centered | done | `body[data-session=idle] .page` | The title, Start card, and week card sit in the middle of the screen, centered both ways. iOS: `StartView`. |
