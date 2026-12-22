@@ -7,6 +7,7 @@ struct RunView: View {
     let snapshot: Snapshot
     @State private var openMove: String?
     @State private var confirmFinish = false
+    @State private var confirmReset = false
 
     var body: some View {
         ScrollView {
@@ -19,13 +20,6 @@ struct RunView: View {
                 controls
             }
             .padding()
-        }
-        .confirmationDialog(finishTitle, isPresented: $confirmFinish, titleVisibility: .visible) {
-            Button(snapshot.cycles > 0 ? "Save workout" : "End without saving", role: snapshot.cycles > 0 ? ButtonRole?.none : .destructive) {
-                openMove = nil
-                core.finish()
-            }
-            Button("Keep going", role: .cancel) {}
         }
     }
 
@@ -127,9 +121,25 @@ struct RunView: View {
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityLabel("Shuffle moves")
             }
+            // Each dialog sits on its own button: two on one view and SwiftUI shows only one.
+            Button { confirmReset = true } label: { Image(systemName: "arrow.counterclockwise") }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityLabel("Reset")
+                .accessibilityIdentifier("btn-reset")
+                .confirmationDialog("Reset the clock and cycles to 0? This workout is not saved.", isPresented: $confirmReset, titleVisibility: .visible) {
+                    Button("Reset", role: .destructive) { core.reset() }
+                    Button("Keep going", role: .cancel) {}
+                }
             Button("Finish") { confirmFinish = true }
                 .buttonStyle(SecondaryButtonStyle(tint: Theme.caution))
                 .accessibilityIdentifier("btn-finish")
+                .confirmationDialog(finishTitle, isPresented: $confirmFinish, titleVisibility: .visible) {
+                    Button(snapshot.cycles > 0 ? "Save workout" : "End without saving", role: snapshot.cycles > 0 ? ButtonRole?.none : .destructive) {
+                        openMove = nil
+                        core.finish()
+                    }
+                    Button("Keep going", role: .cancel) {}
+                }
         }
     }
 }
