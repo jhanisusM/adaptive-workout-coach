@@ -111,18 +111,18 @@ test('+1 Cycle counts, Undo takes one back, shuffle only before the first cycle'
   p.close();
 });
 
-test('My 4 is the default: goblet squat, plank, thruster, overhead squat at 35 lb, and no shuffle', () => {
+test('My 4 is the default: goblet squat, plank, hip thrust, overhead goblet squat at 35 lb, and no shuffle', () => {
   const p = openPage();
   assert.strictEqual(p.q('plan-preset').getAttribute('aria-checked'), 'true');
   const names = () => Array.from(p.doc.querySelectorAll('[data-testid="plan-moves"] li')).map(n => n.textContent);
-  assert.deepStrictEqual(names(), ['Goblet Squat to a Box', 'Plank', 'Kettlebell Thruster', 'Overhead Squat']);
+  assert.deepStrictEqual(names(), ['Goblet Squat to a Box', 'Plank', 'Kettlebell Hip Thrust', 'Overhead Goblet Squat']);
   assert.strictEqual(p.text('weight-value'), '35 lb');
   p.click('weight-up');
   p.click('weight-up');
   p.click('weight-down');
   assert.strictEqual(p.text('weight-value'), '40 lb');
   p.click('btn-start');
-  assert.deepStrictEqual(Array.from(p.doc.querySelectorAll('.move-name')).map(n => n.textContent), ['Goblet Squat to a Box', 'Plank', 'Kettlebell Thruster', 'Overhead Squat']);
+  assert.deepStrictEqual(Array.from(p.doc.querySelectorAll('.move-name')).map(n => n.textContent), ['Goblet Squat to a Box', 'Plank', 'Kettlebell Hip Thrust', 'Overhead Goblet Squat']);
   assert.strictEqual(p.q('btn-shuffle'), null, 'the preset does not shuffle');
   assert.match(p.text('clock-sub'), /40 lb$/);
   p.click('btn-cycle');

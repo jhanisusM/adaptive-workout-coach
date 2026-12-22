@@ -75,8 +75,11 @@
     { id: 'kettlebell-thruster', name: 'Kettlebell Thruster', reps: '8 reps', kneeLoad: true,
       cue: 'Bell in the rack at the chest, squat down, then drive up and press it overhead in one move.',
       url: 'https://www.youtube.com/watch?v=LJhBaMR0QNM' },
-    { id: 'kettlebell-overhead-squat', name: 'Overhead Squat', reps: '6 reps', kneeLoad: true,
-      cue: 'Press the bell overhead and lock the arm, ribs down, squat only as deep as the arm stays straight.',
+    { id: 'kettlebell-hip-thrust', name: 'Kettlebell Hip Thrust', reps: '10 reps',
+      cue: 'Upper back on a bench, bell held on the hips, feet flat, drive the hips up until knees, hips and shoulders line up.',
+      url: 'https://www.youtube.com/watch?v=k03vaBAL-GA' },
+    { id: 'kettlebell-overhead-squat', name: 'Overhead Goblet Squat', reps: '6 reps', kneeLoad: true,
+      cue: 'Hold the bell by the horns overhead with both arms straight, ribs down, squat only as deep as the arms stay up.',
       url: 'https://www.youtube.com/watch?v=W0xSZ9e3Ju8' },
     { id: 'kettlebell-pullover', name: 'Kettlebell Pullover', reps: '8 reps',
       cue: 'Bell by the horns, arms long, take it back overhead with soft elbows, then pull it back over the chest.',
@@ -84,7 +87,7 @@
   ];
 
   /* The plans the start screen offers. PRESET is the person's routine. */
-  const PRESET = ['kettlebell-goblet-squat', 'kettlebell-plank', 'kettlebell-thruster', 'kettlebell-overhead-squat'];
+  const PRESET = ['kettlebell-goblet-squat', 'kettlebell-plank', 'kettlebell-hip-thrust', 'kettlebell-overhead-squat'];
   const PLANS = [
     { id: 'preset', name: 'My 4' },
     { id: 'random', name: 'Random ' + DAILY_MOVES },
