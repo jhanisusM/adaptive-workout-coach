@@ -10,7 +10,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$out"
 for scale in 2 3; do
-  w=$((340 * scale)); h=$((250 * scale))
+  w=$((240 * scale)); h=$((230 * scale))
   printf '<html><body style="margin:0;background:transparent"><img src="file://%s" width="%d" height="%d"></body></html>' \
     "$root/docs/mascot.svg" "$w" "$h" > "$tmp/page.html"
   "$chrome" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
