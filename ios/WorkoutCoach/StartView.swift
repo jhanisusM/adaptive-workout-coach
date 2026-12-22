@@ -129,6 +129,7 @@ struct PlanPicker: View {
 struct HistoryView: View {
     @Environment(CoachCore.self) private var core
     let history: History
+    @State private var copied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -161,6 +162,29 @@ struct HistoryView: View {
                     }
                 }
             }
+            Text("This week as text").font(.headline).foregroundStyle(Theme.ink)
+            Text(history.weekText)
+                .font(.footnote.monospaced())
+                .foregroundStyle(Theme.ink)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(Theme.accentSoft.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityIdentifier("week-text")
+            HStack(spacing: 8) {
+                Button(copied ? "Copied" : "Copy week") {
+                    UIPasteboard.general.string = history.weekText
+                    copied = true
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("btn-copy-week")
+                ShareLink(item: history.weekText, subject: Text("Bell Tolls: this week")) {
+                    Label("Share week", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("btn-share-week")
+            }
+            .onChange(of: history.weekText) { copied = false }
             ShareLink(item: core.exportData(), preview: SharePreview("Bell Tolls history")) {
                 Label("Share my data", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
             }

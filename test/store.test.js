@@ -169,7 +169,7 @@ test('each saved workout goes into the history on this device; bad entries are d
   const h = App.view(s, T0 + 25 * 3600000).history;
   assert.deepStrictEqual([h.workouts, h.thisMonth, h.totalCycles, h.totalMinutes], [2, 2, 3, 30]);
   assert.deepStrictEqual(h.items.map(i => [i.label, i.weightLb]), [['Wed, Dec 9, 2026', 40], ['Tue, Dec 8, 2026', 35]], 'newest first');
-  assert.deepStrictEqual(h.items[1].moves, ['Goblet Squat to a Box', 'Plank', 'Kettlebell Thruster', 'Overhead Squat']);
+  assert.deepStrictEqual(h.items[1].moves, ['Goblet Squat to a Box', 'Plank', 'Kettlebell Hip Thrust', 'Overhead Goblet Squat']);
   const again = App.loadStoreFromRaw(JSON.stringify(Object.assign({}, s, { history: s.history.concat([{ day: 'nope' }, 5, { day: '2026-12-10', startedAt: T0, cycles: 1, minutes: 3, moves: ['gone', 'kettlebell-halo'] }]) })));
   assert.strictEqual(again.notice, null);
   assert.strictEqual(again.state.history.length, 3);
@@ -178,4 +178,23 @@ test('each saved workout goes into the history on this device; bad entries are d
   assert.strictEqual(data.workouts.length, 2);
   assert.deepStrictEqual(data.trainedDays, ['2026-12-08', '2026-12-09']);
   assert.strictEqual(data.workouts[0].moves[1], 'Plank');
+});
+
+test('this week as plain text: Sunday to Saturday, totals, then each workout with its moves', () => {
+  const s = App.defaultStore();
+  assert.strictEqual(App.weekText(s, T0), 'Bell Tolls · week of Sun, Dec 6, 2026\nNo workouts saved this week.');
+  App.Workout.start(s, T0 - 9 * 24 * 3600000);
+  App.Workout.addCycle(s);
+  App.Workout.finish(s, T0 - 9 * 24 * 3600000 + 5 * MIN);
+  App.Workout.start(s, T0);
+  for (let i = 0; i < 3; i++) App.Workout.addCycle(s);
+  App.Workout.finish(s, T0 + 25 * MIN);
+  assert.strictEqual(App.weekText(s, T0), [
+    'Bell Tolls · week of Sun, Dec 6, 2026',
+    '1 workout · 3 cycles · 25 min',
+    '',
+    'Tue, Dec 8: 3 cycles, 25 min, 35 lb',
+    '  Goblet Squat to a Box, Plank, Kettlebell Hip Thrust, Overhead Goblet Squat',
+  ].join('\n'), 'last week is left out');
+  assert.strictEqual(App.view(s, T0).history.weekText, App.weekText(s, T0));
 });
