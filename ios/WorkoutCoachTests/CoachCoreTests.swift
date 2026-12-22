@@ -26,7 +26,7 @@ final class CoachCoreTests: XCTestCase {
         let core = makeCore()
         var s = try XCTUnwrap(core.snapshot)
         XCTAssertEqual(s.plan, "preset")
-        XCTAssertEqual(s.moves.map(\.name), ["Goblet Squat to a Box", "Plank", "Kettlebell Thruster", "Overhead Squat"])
+        XCTAssertEqual(s.moves.map(\.name), ["Goblet Squat to a Box", "Plank", "Kettlebell Hip Thrust", "Overhead Goblet Squat"])
         XCTAssertEqual(s.weightLb, 35)
         XCTAssertFalse(s.canShuffle)
         core.setWeight(40)
