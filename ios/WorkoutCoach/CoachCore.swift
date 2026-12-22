@@ -56,6 +56,11 @@ final class CoachCore {
     func toggleMove(_ id: String) { act("toggleMove", id) }
     func setWeight(_ lb: Int) { act("setWeight", lb) }
 
+    /// The person's saved workouts as JSON, for the Share button.
+    func exportData() -> String {
+        bridge?.invokeMethod("exportData", withArguments: [])?.toString() ?? "{}"
+    }
+
     private func act(_ name: String, _ arg: Any? = nil) {
         _ = bridge?.invokeMethod("act", withArguments: arg.map { [name, $0] } ?? [name])
         refresh()

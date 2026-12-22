@@ -21,6 +21,7 @@ struct Snapshot: Decodable, Equatable {
     var last: LastWorkout?
     var week: [Day]
     var trainedThisWeek: Int
+    var history: History
     var notice: String?
 
     var isIdle: Bool { status == "idle" }
@@ -59,6 +60,26 @@ struct LastWorkout: Decodable, Equatable {
     var cycles: Int
     var minutes: Int
     var weightLb: Int?
+}
+
+/// Saved workouts on this device: totals, then each one, newest first.
+struct History: Decodable, Equatable {
+    var workouts: Int
+    var totalCycles: Int
+    var totalMinutes: Int
+    var thisMonth: Int
+    var weekText: String
+    var items: [HistoryItem]
+}
+
+struct HistoryItem: Decodable, Equatable, Identifiable {
+    var id: String
+    var day: String
+    var label: String
+    var cycles: Int
+    var minutes: Int
+    var weightLb: Int?
+    var moves: [String]
 }
 
 /// A plan on the start screen: My 4, Random 5, or Pick.

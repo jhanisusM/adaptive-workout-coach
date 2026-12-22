@@ -42,6 +42,24 @@ final class CoachCoreTests: XCTestCase {
         XCTAssertEqual(makeCore().snapshot?.last?.weightLb, 40, "kept after a relaunch")
     }
 
+    func testFinishedWorkoutsGoIntoTheHistory() throws {
+        let core = makeCore()
+        XCTAssertEqual(core.snapshot?.history.workouts, 0)
+        core.start()
+        core.addCycle()
+        core.addCycle()
+        core.finish()
+        let h = try XCTUnwrap(makeCore().snapshot?.history)
+        XCTAssertEqual(h.workouts, 1)
+        XCTAssertEqual(h.totalCycles, 2)
+        XCTAssertEqual(h.items.first?.weightLb, 35)
+        XCTAssertEqual(h.items.first?.moves.count, 4)
+        XCTAssertTrue(core.exportData().contains("\"workouts\""))
+        XCTAssertTrue(h.weekText.hasPrefix("Bell Tolls · week of "))
+        XCTAssertTrue(h.weekText.contains("1 workout · 2 cycles"))
+        XCTAssertTrue(h.weekText.contains("Kettlebell Hip Thrust"))
+    }
+
     func testLoadsTheSharedCodeAndDrawsFiveMovesForToday() throws {
         let core = makeCore()
         XCTAssertNil(core.loadError)

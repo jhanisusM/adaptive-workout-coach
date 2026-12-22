@@ -17,6 +17,11 @@
   <img class="mascot" src="mascot.svg" alt="Bell Tolls mascot: a kettlebell with a terminal prompt on its face" width="150" height="144" data-testid="mascot">
   <h1 class="app-title">Bell Tolls</h1>
 
+  <nav class="view-tabs" id="viewTabs" role="tablist" aria-label="Screens" data-testid="view-tabs">
+    <button type="button" role="tab" id="tabToday" aria-controls="session" aria-selected="true" data-testid="tab-today">Today</button>
+    <button type="button" role="tab" id="tabHistory" aria-controls="historyCard" aria-selected="false" data-testid="tab-history">History</button>
+  </nav>
+
   <p class="app-notice" id="appNotice" role="status" data-testid="app-notice" hidden></p>
 
   <section class="card session" id="session" data-testid="session-root" aria-label="Workout"></section>
@@ -25,6 +30,22 @@
     <h2 id="weekHeading">This week</h2>
     <p class="muted small" id="calProgress" data-testid="cal-progress">0 days trained this week</p>
     <div class="week-grid" id="weekGrid" data-testid="week-grid"></div>
+  </section>
+
+  <section class="card history" id="historyCard" role="tabpanel" aria-labelledby="tabHistory" data-testid="history" hidden>
+    <h2>History</h2>
+    <p class="muted small">Saved only on this device. No account, no server.</p>
+    <dl class="totals" id="historyTotals" data-testid="history-totals"></dl>
+    <ol class="history-list" id="historyList" data-testid="history-list"></ol>
+    <p class="muted small" id="historyEmpty" data-testid="history-empty" hidden>No saved workouts yet. Finish a workout and it shows up here.</p>
+    <h3>This week as text</h3>
+    <textarea class="week-text" id="weekText" data-testid="week-text" rows="7" readonly aria-label="This week's workouts as text"></textarea>
+    <div class="week-actions">
+      <button type="button" class="btn" id="copyWeekBtn" data-testid="btn-copy-week">Copy week</button>
+      <button type="button" class="btn secondary" id="shareWeekBtn" data-testid="btn-share-week" hidden>Share week</button>
+    </div>
+    <p class="muted small" id="weekStatus" data-testid="week-status" role="status"></p>
+    <button type="button" class="btn secondary" id="exportBtn" data-testid="btn-export">Download my data</button>
   </section>
 </main>
 

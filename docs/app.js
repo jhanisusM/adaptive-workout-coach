@@ -21,6 +21,9 @@
   const BACKUP_NOTICE = 'A backup of your previous save was stored in this browser.';
   const NOTICE_SAVE_FAILED = 'This browser could not save your progress. Your workout still runs, but it may not be kept.';
   const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  /* Saved workouts kept on this device; the oldest drop off past this. */
+  const HISTORY_KEEP = 1000;
 
   /* ---------- dates ---------- */
   function dayKey(d) {
@@ -45,7 +48,7 @@
 
   /* ---------- store ---------- */
   function defaultStore() {
-    return { version: STORE_VERSION, completions: {}, focusLog: {}, shuffle: null, run: null, last: null, settings: defaultSettings() };
+    return { version: STORE_VERSION, completions: {}, focusLog: {}, shuffle: null, run: null, last: null, settings: defaultSettings(), history: [] };
   }
   function defaultSettings() {
     return { plan: AP.DEFAULT_PLAN, custom: [], weightLb: AP.DEFAULT_WEIGHT_LB };
@@ -114,6 +117,20 @@
     };
   }
 
+  /* Saved workouts, oldest first. Bad entries are dropped quietly; moves
+   * the app no longer has are left out of an entry but the entry stays. */
+  function sanitizeHistory(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(e => isPlainObject(e) && isDayKey(e.day) && isTime(e.startedAt) && isCount(e.cycles) && isCount(e.minutes))
+      .map(e => ({
+        day: e.day, startedAt: e.startedAt, cycles: e.cycles, minutes: e.minutes,
+        weightLb: isWeight(e.weightLb) ? e.weightLb : null,
+        plan: isPlan(e.plan) ? e.plan : 'random',
+        moves: Array.isArray(e.moves) ? e.moves.filter(id => AP.byId(id)) : [],
+      }))
+      .slice(-HISTORY_KEEP);
+  }
+
   function sanitizeLast(raw) {
     return isPlainObject(raw) && isCount(raw.cycles) && isCount(raw.minutes) && isDayKey(raw.day)
       ? { day: raw.day, cycles: raw.cycles, minutes: raw.minutes, weightLb: isWeight(raw.weightLb) ? raw.weightLb : null } : null;
@@ -136,6 +153,7 @@
       run: current ? sanitizeRun(raw.run) : null,
       last: current ? sanitizeLast(raw.last) : null,
       settings: sanitizeSettings(raw.settings),
+      history: sanitizeHistory(raw.history),
     };
     const repaired = completions.repaired || focusLog.repaired;
     return { state: state, changed: JSON.stringify(state) !== JSON.stringify(raw), notice: repaired ? NOTICE_PARTIAL : null };
@@ -258,6 +276,9 @@
       if (!state.focusLog[run.day]) state.focusLog[run.day] = [];
       state.focusLog[run.day].push(LOG_ID);
       state.last = { day: run.day, cycles: run.cycles, minutes: minutes, weightLb: run.weightLb };
+      state.history.push({ day: run.day, startedAt: run.startedAt, cycles: run.cycles, minutes: minutes,
+        weightLb: run.weightLb, plan: run.plan, moves: run.moves.slice() });
+      if (state.history.length > HISTORY_KEEP) state.history.splice(0, state.history.length - HISTORY_KEEP);
       return { changed: true, logged: true, day: run.day, cycles: run.cycles, minutes: minutes, weightLb: run.weightLb };
     },
   };
@@ -280,6 +301,62 @@
       days.push({ key: key, weekday: WEEKDAY_NAMES[i], day: d.getDate(), today: key === todayKey, done: done, mark: done ? dayMark(state, key) : '' });
     }
     return days;
+  }
+
+  /* The history screen: totals and the saved workouts, newest first. */
+  function historyView(state, now) {
+    const list = state.history;
+    const month = dayKey(new Date(now)).slice(0, 7);
+    const sum = key => list.reduce((n, e) => n + e[key], 0);
+    return {
+      workouts: list.length,
+      totalCycles: sum('cycles'),
+      totalMinutes: sum('minutes'),
+      thisMonth: list.filter(e => e.day.slice(0, 7) === month).length,
+      weekText: weekText(state, now),
+      items: list.map((e, i) => {
+        const d = parseDay(e.day);
+        return {
+          id: i + '-' + e.startedAt,
+          day: e.day,
+          label: WEEKDAY_NAMES[d.getDay()] + ', ' + MONTH_NAMES[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(),
+          cycles: e.cycles, minutes: e.minutes, weightLb: e.weightLb,
+          moves: e.moves.map(id => AP.byId(id).name),
+        };
+      }).reverse(),
+    };
+  }
+
+  /* This week (Sunday to Saturday, like the calendar) as plain text to
+   * copy or share: built on the device, nothing is sent anywhere. */
+  function weekText(state, now) {
+    const today = new Date(now);
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
+    const first = dayKey(start);
+    const last = dayKey(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6));
+    const label = d => WEEKDAY_NAMES[d.getDay()] + ', ' + MONTH_NAMES[d.getMonth()] + ' ' + d.getDate();
+    const list = state.history.filter(e => e.day >= first && e.day <= last);
+    const lines = ['Bell Tolls · week of ' + label(start) + ', ' + start.getFullYear()];
+    if (!list.length) return lines.concat(['No workouts saved this week.']).join('\n');
+    const cycles = list.reduce((n, e) => n + e.cycles, 0);
+    const minutes = list.reduce((n, e) => n + e.minutes, 0);
+    lines.push(list.length + (list.length === 1 ? ' workout' : ' workouts') + ' · ' + cycles + (cycles === 1 ? ' cycle' : ' cycles') + ' · ' + minutes + ' min', '');
+    list.forEach(e => {
+      lines.push(label(parseDay(e.day)) + ': ' + e.cycles + (e.cycles === 1 ? ' cycle' : ' cycles') + ', ' + e.minutes + ' min' + (e.weightLb != null ? ', ' + e.weightLb + ' lb' : ''));
+      if (e.moves.length) lines.push('  ' + e.moves.map(id => AP.byId(id).name).join(', '));
+    });
+    return lines.join('\n');
+  }
+
+  /* The person's own data as a JSON file to keep: nothing leaves the
+   * device unless they choose to save or share it. */
+  function exportData(state, now) {
+    return JSON.stringify({
+      app: 'Bell Tolls', exportedAt: new Date(now).toISOString(),
+      workouts: state.history.map(e => Object.assign({}, e, { moves: e.moves.map(id => AP.byId(id).name) })),
+      trainedDays: Object.keys(state.completions).sort(),
+      settings: state.settings,
+    }, null, 2);
   }
 
   /* Everything a screen needs, for the web page and the iPhone app. */
@@ -308,6 +385,7 @@
       last: state.last,
       week: days,
       trainedThisWeek: days.filter(d => d.done).length,
+      history: historyView(state, now),
     };
   }
 
@@ -341,6 +419,7 @@
     const notices = [];
     let openDemo = '';
     let confirming = false;
+    let screen = 'today';
 
     function showNotice(text) {
       if (notices.indexOf(text) === -1) notices.push(text);
@@ -442,11 +521,39 @@
       return el('div', { class: 'plan', 'data-testid': 'plan' }, [tabs, list, hint, weight].filter(Boolean));
     }
 
+    function renderHistory(h) {
+      const totals = $('historyTotals');
+      totals.textContent = '';
+      [['Workouts', h.workouts], ['This month', h.thisMonth], ['Cycles', h.totalCycles], ['Minutes', h.totalMinutes]].forEach(([label, n]) => {
+        totals.appendChild(el('div', {}, [el('dt', { class: 'muted small', text: label }), el('dd', { 'data-testid': 'total-' + label.toLowerCase().replace(' ', '-'), text: String(n) })]));
+      });
+      const list = $('historyList');
+      list.textContent = '';
+      h.items.forEach(item => {
+        const facts = item.cycles + (item.cycles === 1 ? ' cycle' : ' cycles') + ' · ' + item.minutes + ' min' + (item.weightLb != null ? ' · ' + item.weightLb + ' lb' : '');
+        list.appendChild(el('li', { 'data-testid': 'history-item' }, [
+          el('p', { class: 'history-head' }, [el('strong', { text: item.label }), el('span', { class: 'muted', text: facts })]),
+          el('p', { class: 'muted small', text: item.moves.join(', ') }),
+        ]));
+      });
+      $('historyEmpty').hidden = h.items.length > 0;
+      $('weekText').value = h.weekText;
+      $('shareWeekBtn').hidden = typeof win.navigator.share !== 'function';
+    }
+
     function render() {
       const v = view(store, now());
       const active = v.status !== 'idle';
+      if (active) screen = 'today';
+      const history = screen === 'history';
       doc.body.setAttribute('data-session', active ? 'active' : 'idle');
-      $('weekCard').hidden = active;
+      $('viewTabs').hidden = active;
+      $('tabToday').setAttribute('aria-selected', history ? 'false' : 'true');
+      $('tabHistory').setAttribute('aria-selected', history ? 'true' : 'false');
+      $('historyCard').hidden = !history;
+      $('session').hidden = history;
+      $('weekCard').hidden = active || history;
+      if (history) renderHistory(v.history);
       const rootEl = $('session');
       rootEl.textContent = '';
       rootEl.setAttribute('data-status', v.status);
@@ -502,6 +609,27 @@
       renderCalendar(v);
     }
 
+    $('tabToday').addEventListener('click', () => { screen = 'today'; render(); });
+    $('tabHistory').addEventListener('click', () => { screen = 'history'; render(); });
+    $('copyWeekBtn').addEventListener('click', () => {
+      const text = weekText(store, now());
+      const done = ok => { $('weekStatus').textContent = ok ? 'Copied.' : 'Select the text above and copy it.'; };
+      const fallback = () => { const box = $('weekText'); box.focus(); box.select(); let ok = false; try { ok = doc.execCommand('copy'); } catch (e) { ok = false; } done(ok); };
+      if (win.navigator.clipboard && win.navigator.clipboard.writeText) win.navigator.clipboard.writeText(text).then(() => done(true), fallback);
+      else fallback();
+    });
+    $('shareWeekBtn').addEventListener('click', () => {
+      win.navigator.share({ title: 'Bell Tolls: this week', text: weekText(store, now()) }).catch(() => {});
+    });
+    $('exportBtn').addEventListener('click', () => {
+      const url = win.URL.createObjectURL(new win.Blob([exportData(store, now())], { type: 'application/json' }));
+      const a = el('a', { href: url, download: 'bell-tolls-' + dayKey(new Date(now())) + '.json' });
+      doc.body.appendChild(a);
+      a.click();
+      a.remove();
+      win.setTimeout(() => win.URL.revokeObjectURL(url), 1000);
+    });
+
     /* Only the clock text changes between renders. */
     win.setInterval(() => {
       const clock = $('clock');
@@ -526,6 +654,9 @@
     elapsedMs: elapsedMs,
     Workout: Workout,
     view: view,
+    exportData: exportData,
+    weekText: weekText,
+    HISTORY_KEEP: HISTORY_KEEP,
     fmtClock: fmtClock,
     boot: boot,
   };

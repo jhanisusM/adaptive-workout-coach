@@ -35,6 +35,10 @@ var Bridge = (function (root) {
       if (changed) saveStore();
       return changed;
     },
+    /* The saved workouts as JSON, for Share. */
+    exportData: function () {
+      return App.exportData(store, Date.now());
+    },
     snapshot: function () {
       const v = App.view(store, Date.now());
       v.notice = notice;

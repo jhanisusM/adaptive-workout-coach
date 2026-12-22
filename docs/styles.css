@@ -117,6 +117,23 @@ body[data-session="idle"] .mascot { display: block; width: min(150px, 42vw); hei
 .weight-value { min-width: 5ch; text-align: center; font-weight: 800; font-size: 1.2rem; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 
+/* ---- Today / History tabs and the history card ---- */
+.view-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 auto 16px; width: min(320px, 100%); border-radius: 12px; background: var(--green-soft); }
+.view-tabs button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.view-tabs button[aria-selected="true"] { background: var(--green); color: var(--on-accent); }
+.totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+.totals div { padding: 10px 6px; border-radius: 12px; background: var(--green-soft); text-align: center; }
+.totals dd { margin: 2px 0 0; font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.history-list { list-style: none; margin: 0 0 14px; padding: 0; }
+.history-list li { padding: 10px 0; border-top: 1px solid var(--line); }
+.history-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.history .btn { width: 100%; }
+.history h3 { margin: 4px 0 8px; font-size: 1rem; }
+.week-text { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: .85rem/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
+.week-actions { display: flex; gap: 8px; margin-top: 8px; }
+.week-actions .btn { flex: 1 1 0; }
+#weekStatus { min-height: 1.2em; margin: 6px 0 10px; }
+
 /* ---- Running workout: big clock and cycle count side by side ---- */
 .counters { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; margin-bottom: 16px; }
 .clock { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; font-size: clamp(3.2rem, 18vw, 5.5rem); font-weight: 800; line-height: 1; }
