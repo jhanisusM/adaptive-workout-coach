@@ -26,12 +26,15 @@ struct StartView: View {
                     VStack(spacing: 10) {
                         Button("Start") { core.start() }
                             .buttonStyle(PrimaryButtonStyle())
+                            .disabled(!snapshot.canStart)
+                            .opacity(snapshot.canStart ? 1 : 0.45)
                             .accessibilityIdentifier("btn-start")
                         if let last = snapshot.last {
                             Text("Last workout: \(last.cycles) \(last.cycles == 1 ? "cycle" : "cycles") in \(last.minutes) min")
                                 .font(.footnote).foregroundStyle(Theme.muted)
                                 .accessibilityIdentifier("last-workout")
                         }
+                        PlanPicker(snapshot: snapshot)
                     }
                     .card()
 
@@ -47,6 +50,63 @@ struct StartView: View {
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
         }
+    }
+}
+
+/// My 4, Random 5, or Pick; the moves (a checklist for Pick); the bell weight.
+struct PlanPicker: View {
+    @Environment(CoachCore.self) private var core
+    let snapshot: Snapshot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Plan", selection: Binding(get: { snapshot.plan }, set: { core.setPlan($0) })) {
+                ForEach(snapshot.plans) { Text($0.name).tag($0.id) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("plan-tabs")
+
+            if snapshot.plan == "custom" {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .leading)], alignment: .leading, spacing: 4) {
+                    ForEach(snapshot.choices) { choice in
+                        Button { core.toggleMove(choice.id) } label: {
+                            Label(choice.name, systemImage: choice.picked ? "checkmark.square.fill" : "square")
+                                .font(.subheadline)
+                                .foregroundStyle(choice.picked ? Theme.accent : Theme.ink)
+                                .frame(minHeight: 36, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(choice.picked ? .isSelected : [])
+                    }
+                }
+                if !snapshot.canStart {
+                    Text("Pick at least one move to start.").font(.footnote).foregroundStyle(Theme.muted)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(snapshot.moves.enumerated()), id: \.element.id) { i, move in
+                        Text("\(i + 1). \(move.name)").font(.subheadline).foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+
+            if let lb = snapshot.weightLb {
+                HStack(spacing: 12) {
+                    Text("Bell").foregroundStyle(Theme.muted)
+                    Button("−") { core.setWeight(lb - snapshot.weightStep) }
+                        .buttonStyle(SecondaryButtonStyle()).frame(width: 56)
+                        .accessibilityLabel("Lighter")
+                    Text("\(lb) lb").font(.title3.bold()).monospacedDigit().foregroundStyle(Theme.ink)
+                        .frame(minWidth: 70)
+                        .accessibilityIdentifier("weight-value")
+                    Button("+") { core.setWeight(lb + snapshot.weightStep) }
+                        .buttonStyle(SecondaryButtonStyle()).frame(width: 56)
+                        .accessibilityLabel("Heavier")
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.top, 6)
     }
 }
 

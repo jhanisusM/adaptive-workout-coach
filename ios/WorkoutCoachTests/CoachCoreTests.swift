@@ -22,9 +22,30 @@ final class CoachCoreTests: XCTestCase {
         CoachCore(defaults: defaults, bundle: Bundle(for: CoachCore.self))
     }
 
+    func testMyFourIsTheDefaultAt35Pounds() throws {
+        let core = makeCore()
+        var s = try XCTUnwrap(core.snapshot)
+        XCTAssertEqual(s.plan, "preset")
+        XCTAssertEqual(s.moves.map(\.name), ["Goblet Squat to a Box", "Plank", "Kettlebell Thruster", "Overhead Squat"])
+        XCTAssertEqual(s.weightLb, 35)
+        XCTAssertFalse(s.canShuffle)
+        core.setWeight(40)
+        core.setPlan("custom")
+        XCTAssertEqual(core.snapshot?.canStart, false)
+        core.toggleMove("kettlebell-halo")
+        core.start()
+        s = try XCTUnwrap(core.snapshot)
+        XCTAssertEqual(s.moves.map(\.id), ["kettlebell-halo"])
+        XCTAssertEqual(s.weightLb, 40)
+        core.addCycle()
+        core.finish()
+        XCTAssertEqual(makeCore().snapshot?.last?.weightLb, 40, "kept after a relaunch")
+    }
+
     func testLoadsTheSharedCodeAndDrawsFiveMovesForToday() throws {
         let core = makeCore()
         XCTAssertNil(core.loadError)
+        core.setPlan("random")
         let s = try XCTUnwrap(core.snapshot)
         XCTAssertEqual(s.status, "idle")
         XCTAssertEqual(s.moves.count, 5)
@@ -38,6 +59,7 @@ final class CoachCoreTests: XCTestCase {
 
     func testStartCountsCyclesAndTheClockRuns() throws {
         let core = makeCore()
+        core.setPlan("random")
         core.start()
         var s = try XCTUnwrap(core.snapshot)
         XCTAssertEqual(s.status, "running")

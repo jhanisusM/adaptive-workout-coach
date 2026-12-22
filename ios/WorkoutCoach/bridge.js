@@ -25,11 +25,12 @@ var Bridge = (function (root) {
       if (loaded.changed) saveStore();
       return true;
     },
-    /* name: start, addCycle, undoCycle, pause, resume, shuffle, finish. */
-    act: function (name) {
+    /* name: start, addCycle, undoCycle, pause, resume, shuffle, finish,
+     * or a setting with its value: setPlan, toggleMove, setWeight. */
+    act: function (name, arg) {
       const fn = App.Workout[name];
       if (typeof fn !== 'function') return false;
-      const result = fn(store, Date.now());
+      const result = fn(store, Date.now(), arg);
       const changed = name === 'finish' ? result.changed : !!result;
       if (changed) saveStore();
       return changed;

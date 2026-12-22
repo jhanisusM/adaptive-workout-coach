@@ -62,3 +62,10 @@ test('moveView gives the screen fields; unknown ids give null', () => {
   assert.match(v.cue, /box/);
   assert.strictEqual(AP.moveView('nope'), null);
 });
+
+test('the preset is the four moves: goblet squat, plank, thruster, overhead squat', () => {
+  assert.deepStrictEqual(AP.PRESET.map(id => AP.byId(id).name), ['Goblet Squat to a Box', 'Plank', 'Kettlebell Thruster', 'Overhead Squat']);
+  assert.deepStrictEqual(AP.PLANS.map(p => p.id), ['preset', 'random', 'custom']);
+  assert.strictEqual(AP.DEFAULT_PLAN, 'preset');
+  assert.strictEqual(AP.DEFAULT_WEIGHT_LB, 35);
+});

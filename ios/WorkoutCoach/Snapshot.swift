@@ -9,6 +9,12 @@ struct Snapshot: Decodable, Equatable {
     var cycleGoal: Int
     var targetMinutes: Int
     var canShuffle: Bool
+    var canStart: Bool
+    var plan: String
+    var plans: [Plan]
+    var choices: [Choice]
+    var weightLb: Int?
+    var weightStep: Int
     var startedAt: Double?
     var pausedAt: Double?
     var pausedMs: Double
@@ -52,6 +58,21 @@ struct LastWorkout: Decodable, Equatable {
     var day: String
     var cycles: Int
     var minutes: Int
+    var weightLb: Int?
+}
+
+/// A plan on the start screen: My 4, Random 5, or Pick.
+struct Plan: Decodable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var selected: Bool
+}
+
+/// One move in the Pick list.
+struct Choice: Decodable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var picked: Bool
 }
 
 struct Day: Decodable, Equatable, Identifiable {

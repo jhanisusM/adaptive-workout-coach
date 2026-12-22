@@ -45,7 +45,23 @@
 
   /* ---------- store ---------- */
   function defaultStore() {
-    return { version: STORE_VERSION, completions: {}, focusLog: {}, shuffle: null, run: null, last: null };
+    return { version: STORE_VERSION, completions: {}, focusLog: {}, shuffle: null, run: null, last: null, settings: defaultSettings() };
+  }
+  function defaultSettings() {
+    return { plan: AP.DEFAULT_PLAN, custom: [], weightLb: AP.DEFAULT_WEIGHT_LB };
+  }
+  const isPlan = id => AP.PLANS.some(p => p.id === id);
+  const isWeight = n => Number.isInteger(n) && n >= 0 && n <= AP.MAX_WEIGHT_LB;
+
+  /* The plan, the picked moves, and the bell weight. Kept from any version;
+   * anything unreadable falls back to the defaults quietly. */
+  function sanitizeSettings(raw) {
+    const out = defaultSettings();
+    if (!isPlainObject(raw)) return out;
+    if (isPlan(raw.plan)) out.plan = raw.plan;
+    if (Array.isArray(raw.custom)) out.custom = raw.custom.filter((id, i, all) => AP.byId(id) && all.indexOf(id) === i);
+    if (isWeight(raw.weightLb)) out.weightLb = raw.weightLb;
+    return out;
   }
 
   function sanitizeCompletions(raw, present) {
@@ -93,12 +109,14 @@
       cycles: raw.cycles,
       pausedAt: isTime(raw.pausedAt) ? raw.pausedAt : null,
       pausedMs: isTime(raw.pausedMs) ? raw.pausedMs : 0,
+      plan: isPlan(raw.plan) ? raw.plan : 'random',
+      weightLb: isWeight(raw.weightLb) ? raw.weightLb : null,
     };
   }
 
   function sanitizeLast(raw) {
     return isPlainObject(raw) && isCount(raw.cycles) && isCount(raw.minutes) && isDayKey(raw.day)
-      ? { day: raw.day, cycles: raw.cycles, minutes: raw.minutes } : null;
+      ? { day: raw.day, cycles: raw.cycles, minutes: raw.minutes, weightLb: isWeight(raw.weightLb) ? raw.weightLb : null } : null;
   }
 
   /* Loads any earlier save. Trained days and their marks carry over; the
@@ -117,6 +135,7 @@
       shuffle: current ? sanitizeShuffle(raw.shuffle) : null,
       run: current ? sanitizeRun(raw.run) : null,
       last: current ? sanitizeLast(raw.last) : null,
+      settings: sanitizeSettings(raw.settings),
     };
     const repaired = completions.repaired || focusLog.repaired;
     return { state: state, changed: JSON.stringify(state) !== JSON.stringify(raw), notice: repaired ? NOTICE_PARTIAL : null };
@@ -148,11 +167,19 @@
   /* ---------- the workout ---------- */
   function shufflesFor(state, day) { return state.shuffle && state.shuffle.day === day ? state.shuffle.n : 0; }
 
-  /* Today's moves: the workout's own while one runs, else today's draw. */
+  /* Today's moves: the workout's own while one runs, else the plan's:
+   * the preset, the picked moves, or today's random draw. */
   function todayMoves(state, now) {
     if (state.run) return state.run.moves.slice();
+    const settings = state.settings;
+    if (settings.plan === 'preset') return AP.PRESET.slice();
+    if (settings.plan === 'custom') return settings.custom.slice();
     const day = dayKey(new Date(now));
     return AP.dailyMoves(day, shufflesFor(state, day));
+  }
+  function canShuffle(state) {
+    if (state.run) return state.run.plan === 'random' && state.run.cycles === 0;
+    return state.settings.plan === 'random';
   }
 
   function elapsedMs(run, now) {
@@ -165,7 +192,7 @@
   const Workout = {
     /* A new draw for today. Allowed before the first cycle is counted. */
     shuffle(state, now) {
-      if (state.run && state.run.cycles > 0) return false;
+      if (!canShuffle(state)) return false;
       const day = dayKey(new Date(now));
       state.shuffle = { day: day, n: shufflesFor(state, day) + 1 };
       if (state.run) state.run.moves = AP.dailyMoves(day, state.shuffle.n);
@@ -173,7 +200,29 @@
     },
     start(state, now) {
       if (state.run) return false;
-      state.run = { day: dayKey(new Date(now)), moves: todayMoves(state, now), startedAt: now, cycles: 0, pausedAt: null, pausedMs: 0 };
+      const moves = todayMoves(state, now);
+      if (!moves.length) return false;
+      state.run = { day: dayKey(new Date(now)), moves: moves, startedAt: now, cycles: 0, pausedAt: null, pausedMs: 0,
+        plan: state.settings.plan, weightLb: state.settings.weightLb };
+      return true;
+    },
+    /* Start-screen settings; not while a workout runs. */
+    setPlan(state, now, plan) {
+      if (state.run || !isPlan(plan) || state.settings.plan === plan) return false;
+      state.settings.plan = plan;
+      return true;
+    },
+    toggleMove(state, now, id) {
+      if (state.run || !AP.byId(id)) return false;
+      const list = state.settings.custom;
+      const at = list.indexOf(id);
+      if (at === -1) list.push(id); else list.splice(at, 1);
+      return true;
+    },
+    setWeight(state, now, lb) {
+      const next = Math.round(Number(lb));
+      if (state.run || !isWeight(next) || next === state.settings.weightLb) return false;
+      state.settings.weightLb = next;
       return true;
     },
     addCycle(state) {
@@ -208,8 +257,8 @@
       state.completions[run.day] = true;
       if (!state.focusLog[run.day]) state.focusLog[run.day] = [];
       state.focusLog[run.day].push(LOG_ID);
-      state.last = { day: run.day, cycles: run.cycles, minutes: minutes };
-      return { changed: true, logged: true, day: run.day, cycles: run.cycles, minutes: minutes };
+      state.last = { day: run.day, cycles: run.cycles, minutes: minutes, weightLb: run.weightLb };
+      return { changed: true, logged: true, day: run.day, cycles: run.cycles, minutes: minutes, weightLb: run.weightLb };
     },
   };
 
@@ -237,13 +286,21 @@
   function view(state, now) {
     const run = state.run;
     const days = week(state, now);
+    const moves = todayMoves(state, now);
+    const settings = state.settings;
     return {
       status: !run ? 'idle' : (run.pausedAt != null ? 'paused' : 'running'),
-      moves: todayMoves(state, now).map(AP.moveView),
+      moves: moves.map(AP.moveView),
+      plan: run ? run.plan : settings.plan,
+      plans: AP.PLANS.map(p => ({ id: p.id, name: p.name, selected: p.id === settings.plan })),
+      choices: AP.MOVES.map(m => ({ id: m.id, name: m.name, picked: settings.custom.indexOf(m.id) !== -1 })),
+      weightLb: run ? run.weightLb : settings.weightLb,
+      weightStep: AP.WEIGHT_STEP_LB,
+      canStart: !run && moves.length > 0,
       cycles: run ? run.cycles : 0,
       cycleGoal: AP.CYCLES,
       targetMinutes: AP.TARGET_MINUTES,
-      canShuffle: !run || run.cycles === 0,
+      canShuffle: canShuffle(state),
       startedAt: run ? run.startedAt : null,
       pausedAt: run ? run.pausedAt : null,
       pausedMs: run ? run.pausedMs : 0,
@@ -356,6 +413,35 @@
       return row;
     }
 
+    /* The start screen's plan: My 4, Random 5, or Pick, then the moves
+     * (a checklist for Pick) and the bell weight. */
+    function planPicker(v) {
+      const tabs = el('div', { class: 'plan-tabs', role: 'radiogroup', 'aria-label': 'Plan', 'data-testid': 'plan-tabs' },
+        v.plans.map(p => el('button', { type: 'button', role: 'radio', class: 'plan-tab', 'aria-checked': p.selected ? 'true' : 'false',
+          'data-testid': 'plan-' + p.id, text: p.name, onclick: () => act(() => Workout.setPlan(store, now(), p.id)) })));
+      let list;
+      if (v.plan === 'custom') {
+        list = el('ul', { class: 'choices', 'data-testid': 'choices' }, v.choices.map(c => {
+          const box = el('input', { type: 'checkbox', 'data-testid': 'choice', value: c.id });
+          box.checked = c.picked;
+          box.addEventListener('change', () => act(() => Workout.toggleMove(store, now(), c.id)));
+          return el('li', {}, [el('label', {}, [box, el('span', { text: c.name })])]);
+        }));
+      } else {
+        list = el('ol', { class: 'plan-moves muted small', 'data-testid': 'plan-moves' }, v.moves.map(m => el('li', { text: m.name })));
+      }
+      const hint = v.canStart ? null : el('p', { class: 'muted small', 'data-testid': 'pick-hint', text: 'Pick at least one move to start.' });
+      const weight = el('div', { class: 'weight', 'data-testid': 'weight' }, [
+        el('span', { class: 'muted', text: 'Bell' }),
+        el('button', { type: 'button', class: 'btn secondary step', 'aria-label': 'Lighter', 'data-testid': 'weight-down', text: '−',
+          onclick: () => act(() => Workout.setWeight(store, now(), v.weightLb - v.weightStep)) }),
+        el('span', { class: 'weight-value', 'data-testid': 'weight-value', 'aria-live': 'polite', text: v.weightLb + ' lb' }),
+        el('button', { type: 'button', class: 'btn secondary step', 'aria-label': 'Heavier', 'data-testid': 'weight-up', text: '+',
+          onclick: () => act(() => Workout.setWeight(store, now(), v.weightLb + v.weightStep)) }),
+      ]);
+      return el('div', { class: 'plan', 'data-testid': 'plan' }, [tabs, list, hint, weight].filter(Boolean));
+    }
+
     function render() {
       const v = view(store, now());
       const active = v.status !== 'idle';
@@ -366,17 +452,20 @@
       rootEl.setAttribute('data-status', v.status);
       if (!active) {
         confirming = false;
-        rootEl.appendChild(el('button', { type: 'button', class: 'btn primary start', 'data-testid': 'btn-start', text: 'Start',
-          onclick: () => act(() => Workout.start(store, now())) }));
+        const start = el('button', { type: 'button', class: 'btn primary start', 'data-testid': 'btn-start', text: 'Start',
+          onclick: () => act(() => Workout.start(store, now())) });
+        if (!v.canStart) start.disabled = true;
+        rootEl.appendChild(start);
         if (v.last) {
           rootEl.appendChild(el('p', { class: 'muted small last', 'data-testid': 'last-workout',
             text: 'Last workout: ' + v.last.cycles + (v.last.cycles === 1 ? ' cycle' : ' cycles') + ' in ' + v.last.minutes + ' min' }));
         }
+        rootEl.appendChild(planPicker(v));
       } else {
         rootEl.appendChild(el('div', { class: 'counters' }, [
           el('div', { class: 'clock-wrap' }, [
             el('p', { class: 'clock', id: 'clock', 'data-testid': 'clock', role: 'timer', 'aria-label': 'Workout time', text: fmtClock(v.elapsedMs) }),
-            el('p', { class: 'counter-sub muted', 'data-testid': 'clock-sub', text: v.status === 'paused' ? 'Paused' : 'of about ' + v.targetMinutes + ' min' }),
+            el('p', { class: 'counter-sub muted', 'data-testid': 'clock-sub', text: (v.status === 'paused' ? 'Paused' : 'of about ' + v.targetMinutes + ' min') + (v.weightLb != null ? ' · ' + v.weightLb + ' lb' : '') }),
           ]),
           el('div', { class: 'cycle-wrap' }, [
             el('p', { class: 'cycle-count', 'data-testid': 'cycle-count', 'aria-live': 'polite', 'aria-label': 'Cycle ' + v.cycles, text: String(v.cycles) }),

@@ -47,7 +47,7 @@ struct RunView: View {
                         .lineLimit(1)
                         .accessibilityIdentifier("clock")
                 }
-                Text(snapshot.isPaused ? "Paused" : "of about \(snapshot.targetMinutes) min")
+                Text((snapshot.isPaused ? "Paused" : "of about \(snapshot.targetMinutes) min") + (snapshot.weightLb.map { " · \($0) lb" } ?? ""))
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(snapshot.isPaused ? Theme.caution : Theme.muted)
             }
